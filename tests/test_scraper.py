@@ -71,6 +71,18 @@ class ScraperTests(unittest.TestCase):
         self.assertNotIn("](", result["text"])
         self.assertIn("https://acme.com/docs", result["links"])
 
+    def test_page_still_empty_after_rendering_is_not_evidence_and_is_cached(self):
+        not_found = {"success": True, "data": {"markdown": "Oops! Page not found. Go home.",
+                                               "links": [], "metadata": {"statusCode": 200}}}
+        web = FakeWeb({"https://acme.com/pricing": page("<div id=root></div>")}, firecrawl=not_found)
+        with patch.object(s, "http_get", web):
+            first = s.fetch_page("https://acme.com/pricing")
+            again = s.fetch_page("https://acme.com/pricing")
+        self.assertEqual(first["method"], "empty")
+        self.assertEqual(first["text"], "")
+        self.assertTrue(again["cached"])                      # no second Firecrawl credit
+        self.assertEqual(web.calls.count(s.FIRECRAWL_URL), 1)
+
     def test_missing_page_does_not_spend_firecrawl(self):
         web = FakeWeb({})
         with patch.object(s, "http_get", web):
@@ -136,6 +148,19 @@ class ScraperTests(unittest.TestCase):
             result = s.research_company("acme.com")
         self.assertIn("SOC 2", result["certified"])
         self.assertNotIn("https://acme.com/careers", web.calls)
+
+    def test_same_page_is_not_fetched_twice(self):
+        # "company" is an About keyword, so /company/careers matches both Careers and About.
+        web = FakeWeb({
+            "https://acme.com/": page('<a href="/company/careers">Careers</a> ' + WORDS),
+            "https://acme.com/company/careers": page(WORDS),
+            "https://acme.com/about": page("About Acme. " + WORDS),
+        })
+        with patch.object(s, "http_get", web):
+            result = s.research_company("acme.com")
+        urls = [entry["url"] for entry in result["log"]]
+        self.assertEqual(urls.count("https://acme.com/company/careers"), 1)
+        self.assertIn("https://acme.com/about", urls)       # About falls back to its next option
 
     def test_research_collects_evidence_within_the_page_limit(self):
         web = FakeWeb({

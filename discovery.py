@@ -268,8 +268,8 @@ def live_pipeline(warnings):
     for label, url in FEEDS:
         try:
             docs.extend(read_feed(label, url))
-        except (OSError, ValueError, ET.ParseError, urllib.error.URLError):
-            warnings.append(label + " feed could not be read.")
+        except (OSError, ValueError, ET.ParseError, urllib.error.URLError) as error:
+            warnings.append(f"{label} feed could not be read: {why(error)}.")
     if not docs:
         raise ValueError("No public feed items were available.")
     docs = docs[:100]
@@ -294,8 +294,8 @@ def live_pipeline(warnings):
         seen_names.add(normalize_name(name))
         try:
             domain = find_domain(name)
-        except (OSError, ValueError, urllib.error.URLError):
-            warnings.append("Hunter domain lookup failed for " + name + ".")
+        except (OSError, ValueError, urllib.error.URLError) as error:
+            warnings.append(f"Hunter domain lookup failed for {name}: {why(error)}.")
             domain = ""
         if domain and domain in seen_domains:
             continue
@@ -305,8 +305,43 @@ def live_pipeline(warnings):
     # Companies are independent, so research and score several at once. Gemini calls are
     # still spaced by gemini() to stay inside the free tier's per-minute limit.
     with ThreadPoolExecutor(max_workers=SCORING_WORKERS) as pool:
-        leads = list(pool.map(lambda item: evaluate_company(*item, warnings), picked))
+        leads = list(pool.map(lambda item: evaluate_safely(item, warnings), picked))
     return [lead for lead in leads if lead]
+
+
+def evaluate_safely(item, warnings):
+    """One company's unexpected error is reported and skipped, not allowed to end the whole run."""
+    try:
+        return evaluate_company(*item, warnings)
+    except Exception as error:                # noqa: BLE001 - reported, never silent
+        warnings.append(f"Could not assess {item[0]}: {why(error)}.")
+        return None
+
+
+def why(error):
+    """A short, key-free reason for a failure, for the run's warnings."""
+    if isinstance(error, urllib.error.HTTPError):
+        detail = getattr(error, "_detail", None)
+        if detail is None:                    # the body can only be read once
+            detail = ""
+            try:
+                detail = json.loads(error.read() or b"{}").get("error", {}).get("message", "")
+            except (OSError, ValueError, AttributeError):
+                pass
+            error._detail = detail
+        label = {400: "bad request", 401: "key rejected", 403: "access denied", 404: "not found",
+                 429: "rate limit or quota reached", 500: "provider error", 503: "provider busy"}
+        reason = f"HTTP {error.code} ({label.get(error.code, 'request failed')})"
+        return reason + (" - " + " ".join(detail.split())[:160] if detail else "")
+    if isinstance(error, urllib.error.URLError):
+        return f"network error ({error.reason})"
+    if isinstance(error, TimeoutError):
+        return "timed out"
+    if isinstance(error, json.JSONDecodeError):
+        return "reply was not valid JSON (possibly cut off)"
+    if isinstance(error, (KeyError, IndexError)):
+        return "reply had no content (possibly blocked or empty)"
+    return f"{type(error).__name__}: {str(error)[:160]}"
 
 
 def evaluate_company(name, stage, news, domain, warnings):
@@ -334,8 +369,8 @@ def evaluate_company(name, stage, news, domain, warnings):
         + json.dumps(SIGNALS) + "\n" + json.dumps(sources, ensure_ascii=False))
     try:
         result = gemini(scoring_prompt, SCORE_SCHEMA)
-    except (OSError, ValueError, KeyError, IndexError, urllib.error.URLError):
-        warnings.append("Evaluation failed for " + name + ".")
+    except (OSError, ValueError, KeyError, IndexError, urllib.error.URLError) as error:
+        warnings.append(f"Evaluation failed for {name}: {why(error)}.")
         return None
     points, evidence = [], []
     for i, (_, maximum) in enumerate(SIGNALS):
@@ -357,8 +392,8 @@ def evaluate_company(name, stage, news, domain, warnings):
         if domain:
             try:
                 contact = find_contact(domain, size)
-            except (OSError, ValueError, urllib.error.URLError):
-                warnings.append("Hunter contact lookup failed for " + name + ".")
+            except (OSError, ValueError, urllib.error.URLError) as error:
+                warnings.append(f"Hunter contact lookup failed for {name}: {why(error)}.")
         status = "qualified" if contact else "needs_contact"
     return {"name": name, "domain": domain, "stage": stage, "segment": "B2B SaaS",
             "size": size, "points": points, "score": score, "b2b": bool(result.get("b2b")),

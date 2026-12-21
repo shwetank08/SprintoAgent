@@ -178,7 +178,7 @@ def remember(url, page):
 
 
 def fetch_page(url):
-    """Fetch one page. The result's method is plain, firecrawl, missing, blocked, robots or error."""
+    """Fetch one page. The result's method is plain, firecrawl, empty, missing, blocked, robots or error."""
     hit = cached(url)
     if hit is not None:
         return {**hit, "cached": True}
@@ -195,8 +195,12 @@ def fetch_page(url):
                 try:
                     rendered = firecrawl(final)
                     if rendered:
-                        page["thin"] = False      # Firecrawl tried; cache whatever is best
-                        if len(rendered[0].split()) > len(text.split()):
+                        page["thin"] = False      # Firecrawl tried; cache the outcome either way
+                        if len(rendered[0].split()) < THIN_WORDS:
+                            # Still nearly empty once rendered: a "page not found" screen served
+                            # as a normal page, or no real content. Not evidence.
+                            page.update(text="", links=[], method="empty")
+                        elif len(rendered[0].split()) > len(text.split()):
                             page.update(text=rendered[0], links=links + rendered[1], method="firecrawl")
                 except (OSError, ValueError):
                     pass                      # keep the thin plain text
@@ -324,12 +328,15 @@ def research_company(domain, warnings=None):
     base = "https://" + domain
     result = {"docs": [], "log": [], "certified": None, "open_roles": None, "security_roles": None}
     budget = [MAX_PAGES]
+    seen = set()
 
     def get(target, label):
-        if budget[0] <= 0:
-            return None
-        budget[0] -= 1
         url = target if target.startswith("http") else base + target
+        key = url.split("#")[0].rstrip("/").lower()
+        if budget[0] <= 0 or key in seen:
+            return None                       # out of budget, or already read under another label
+        seen.add(key)
+        budget[0] -= 1
         page = fetch_page(url)
         result["log"].append({"url": url, "method": page["method"], "cached": page["cached"],
                               "words": len(page["text"].split()), "needs_js": bool(page.get("thin"))})
@@ -385,9 +392,9 @@ def _research(domain, base, result, get):
     # 3. Enterprise tier on pricing, then who buys it.
     for words, fallback, label in ((("pricing", "plans"), "/pricing", "Pricing page"),
                                    (("about", "company", "about-us"), "/about", "About page")):
-        options = candidates(links, words, [fallback])
-        if options:
-            get(options[0], label)
+        for target in candidates(links, words, [fallback])[:2]:
+            if get(target, label) is not None:   # None: already read, e.g. /company/careers
+                break
     return result
 
 

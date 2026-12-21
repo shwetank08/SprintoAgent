@@ -214,7 +214,7 @@ function sourceLink(source){
   const url=String(source.url||'');
   return /^https:\/\//i.test(url)?`<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(source.label||url)} ↗</a>`:esc(source.label||url);
 }
-const fetchLabels={plain:'Direct',firecrawl:'Firecrawl',api:'Job board API',missing:'Not found',blocked:'Blocked by site',robots:'Disallowed by robots.txt',error:'Network error'};
+const fetchLabels={plain:'Direct',firecrawl:'Firecrawl',empty:'Empty after rendering',api:'Job board API',missing:'Not found',blocked:'Blocked by site',robots:'Disallowed by robots.txt',error:'Network error'};
 function openDiscoveryLead(id){
   const lead=discoveryState.data?.leads.find(l=>l.id===id);
   if(!lead)return;

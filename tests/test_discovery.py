@@ -124,6 +124,35 @@ class DiscoveryTests(unittest.TestCase):
         self.assertLess(time.monotonic() - start, 0.35)
         self.assertEqual([lead["name"] for lead in leads], ["Acme", "Beta"])
 
+    def test_failures_record_a_reason(self):
+        import io
+        import json
+        import urllib.error
+        body = io.BytesIO(json.dumps({"error": {"message": "Quota exceeded for requests per minute."}}).encode())
+        limited = urllib.error.HTTPError("https://x", 429, "Too Many Requests", {}, body)
+        self.assertIn("rate limit", d.why(limited))
+        self.assertIn("Quota exceeded", d.why(limited))
+        self.assertIn("not valid JSON", d.why(json.JSONDecodeError("x", "", 0)))
+        self.assertIn("no content", d.why(KeyError("candidates")))
+
+        docs = [{"label": "Test", "url": "https://example.com/news", "text": "Acme raised a Series B."}]
+        candidate = {"companies": [{"name": "Acme", "stage": "B", "source_index": 0, "quote": "Acme raised a Series B"}]}
+        warnings = []
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d, "read_feed", return_value=docs), \
+             patch.object(d, "gemini", side_effect=[candidate, KeyError("candidates")]), \
+             patch.object(d, "find_domain", return_value=""), \
+             patch.object(d, "indexed_signals", return_value=[]):
+            leads = d.live_pipeline(warnings)
+        self.assertEqual(leads, [])
+        self.assertTrue(any("Evaluation failed for Acme: reply had no content" in w for w in warnings), warnings)
+
+    def test_unexpected_error_skips_one_company_not_the_run(self):
+        warnings = []
+        with patch.object(d, "evaluate_company", side_effect=RuntimeError("boom")):
+            self.assertIsNone(d.evaluate_safely(("Acme", "B", {}, ""), warnings))
+        self.assertIn("Could not assess Acme: RuntimeError: boom", warnings[0])
+
     def test_certified_company_stops_before_scoring(self):
         docs = [{"label": "Test", "url": "https://example.com/news",
                  "text": "Acme raised a Series B round for its enterprise SaaS platform."}]
