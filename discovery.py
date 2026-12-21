@@ -15,6 +15,8 @@ from difflib import SequenceMatcher
 from html.parser import HTMLParser
 from pathlib import Path
 
+import scraper
+
 ROOT = Path(__file__).resolve().parent
 DB_PATH = ROOT / "data" / "growth.sqlite3"
 SIGNALS = [
@@ -198,21 +200,6 @@ def find_contact(domain, size=0):
     return sorted(candidates, key=lambda x: (x[0], x[1]))[0][2] if candidates else {}
 
 
-def website_evidence(domain):
-    if not valid_domain(domain):
-        return []
-    docs = []
-    for path in ("/", "/about", "/careers"):
-        url = "https://" + domain + path
-        try:
-            text = plain_text(request_bytes(url, limit=300_000).decode("utf-8", errors="replace"))
-            if len(text) >= 80:
-                docs.append({"label": "Company website", "url": url, "text": text[:5000]})
-        except (OSError, ValueError, urllib.error.URLError):
-            continue
-    return docs
-
-
 def indexed_signals(name):
     query = f'"{name}" (site:g2.com OR site:indeed.com OR site:wellfound.com OR site:greenhouse.io)'
     url = "https://news.google.com/rss/search?" + urllib.parse.urlencode(
@@ -251,6 +238,7 @@ def grounded(quote, docs, index):
 def live_pipeline(warnings):
     if not os.environ.get("GEMINI_API_KEY"):
         raise ValueError("Set GEMINI_API_KEY before running live discovery.")
+    scraper.firecrawl_problem[0] = None   # a new run may have a new key or fresh credits
     docs = []
     for label, url in FEEDS:
         try:
@@ -289,8 +277,19 @@ def live_pipeline(warnings):
         if domain:
             seen_domains.add(domain)
         sources = [docs[index]]
-        if domain:
-            sources.extend(website_evidence(domain))
+        research = {"docs": [], "log": [], "certified": None, "open_roles": None}
+        if domain and valid_domain(domain):
+            research = scraper.research_company(domain, warnings)
+            sources.extend(research["docs"])
+        if research["certified"]:
+            # Evidence Map short-circuit: already certified ends the assessment, before Gemini or Hunter.
+            leads.append({"name": name, "domain": domain, "stage": stage, "segment": "B2B SaaS", "size": 0,
+                          "points": [0] * len(SIGNALS), "score": 0, "b2b": None, "status": "dropped",
+                          "evidence": "Already certified: “" + research["certified"] + "”",
+                          "certified_quote": research["certified"], "source": docs[index]["url"],
+                          "sources": [{"label": s["label"], "url": s["url"]} for s in sources],
+                          "signal_evidence": [], "research_log": research["log"], "demo": False})
+            continue
         sources.extend(indexed_signals(name))
         scoring_prompt = (
             f"Evaluate {name} for Sprinto's B2B SaaS ICP using only these public sources. "
@@ -332,7 +331,8 @@ def live_pipeline(warnings):
                       "status": status, "evidence": str(result.get("summary", ""))[:800],
                       "source": docs[index]["url"], "sources": [
                           {"label": s["label"], "url": s["url"]} for s in sources],
-                      "signal_evidence": evidence, **contact, "demo": False})
+                      "signal_evidence": evidence, "research_log": research["log"],
+                      "open_roles": research["open_roles"], **contact, "demo": False})
     return leads
 
 
@@ -423,6 +423,7 @@ def snapshot(run_id=None):
     return {"runs": runs, "selected_run": selected, "leads": leads,
             "config": {"gemini": bool(os.environ.get("GEMINI_API_KEY")),
                        "hunter": bool(os.environ.get("HUNTER_API_KEY")),
+                       "firecrawl": bool(os.environ.get("FIRECRAWL_API_KEY")),
                        "schedule_mode": os.environ.get("DISCOVERY_MODE", "demo"),
                        "schedule": ("Weekdays at 08:00 server local time"
                                     if os.environ.get("DISCOVERY_MODE") == "live" else "Manual runs only")}}

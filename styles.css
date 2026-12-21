@@ -353,6 +353,8 @@ dialog::backdrop { background: rgba(3, 6, 16, .55); -webkit-backdrop-filter: blu
 .form-row textarea { min-height: 160px; resize: vertical; line-height: 1.5; }
 .dialog-footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 16px; margin-top: 18px; }
 .signal { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, .07); font-size: 13px; }
+.signal > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.signal > span:last-child { flex: none; color: var(--muted); }
 .record { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 10px 0; background: rgba(255, 255, 255, .025); overflow-wrap: anywhere; transition: border-color .2s, background-color .2s; }
 .record:hover { border-color: var(--line-strong); background: rgba(255, 255, 255, .045); }
 .record summary { cursor: pointer; font-weight: 650; }

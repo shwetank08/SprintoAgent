@@ -26,11 +26,27 @@ The live pipeline
 
 1. Reads TechCrunch RSS and Google News RSS searches for Dealroom and Series A–C SaaS funding.
 2. Uses Gemini to select up to 10 distinct companies with source quotes.
-3. Resolves domains through Hunter when configured, reads public company pages, and searches Google News RSS for indexed G2, Indeed, Wellfound and Greenhouse references.
+3. Resolves domains through Hunter when configured, researches each company's public pages with the scraper (below), and searches Google News RSS for indexed G2, Indeed, Wellfound and Greenhouse references. A company whose site says it already holds SOC 2 or ISO 27001 is dropped at this point, before any scoring or contact lookup.
 4. Scores six weighted signals. Points without a matching source quote are set to zero.
 5. Looks up eligible contacts using the role hierarchy and stores the result with its evidence and status.
 
 Indexed third-party references may be incomplete. Sites that require login or do not provide readable public pages are skipped. AI judgments and contact matches require human verification. No live provider calls were verified during development.
+
+## Scraper
+
+`scraper.py` reads up to six public pages per company, cheapest source first:
+
+1. **Homepage**, then the **trust or security page**. A stated SOC 2 or ISO 27001 certification ends the research ("working toward" and vendor copy are ignored).
+2. **Careers page**, and any linked **Greenhouse, Lever or Ashby** board through its public job API, for open-role counts and security or compliance hiring.
+3. **Pricing** and **About** pages.
+
+Each page is fetched directly first. Only pages that come back nearly empty, because they need JavaScript, go to [Firecrawl](https://www.firecrawl.dev), which needs `FIRECRAWL_API_KEY` in `.env`. Without a key those pages keep their thin text and the run notes which ones were skipped. If Firecrawl rejects the key or the monthly credits run out, it is switched off for the rest of the run.
+
+The scraper respects `robots.txt`, leaves pages behind bot protection (401, 403, 429) alone, and caches results for seven days in `data/growth.sqlite3`. Each lead's **Pages fetched** list shows what was read and how. To test one site without running discovery:
+
+```powershell
+python scraper.py example.com
+```
 
 ## Schedule
 

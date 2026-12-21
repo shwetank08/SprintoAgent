@@ -7,6 +7,8 @@ from unittest.mock import patch
 
 import discovery as d
 
+NO_RESEARCH = {"docs": [], "log": [], "certified": None, "open_roles": None, "security_roles": None}
+
 
 class DiscoveryTests(unittest.TestCase):
     def setUp(self):
@@ -65,7 +67,7 @@ class DiscoveryTests(unittest.TestCase):
              patch.object(d, "read_feed", return_value=docs), \
              patch.object(d, "gemini", side_effect=[candidate, score]), \
              patch.object(d, "find_domain", return_value="example.com"), \
-             patch.object(d, "website_evidence", return_value=[]), \
+             patch.object(d.scraper, "research_company", return_value=NO_RESEARCH), \
              patch.object(d, "indexed_signals", return_value=[]), \
              patch.object(d, "find_contact", return_value={"contact": "Alex Lee", "role": "CTO", "email": "alex@example.com"}):
             leads = d.live_pipeline([])
@@ -73,6 +75,24 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(leads[0]["score"], 100)
         self.assertEqual(leads[0]["status"], "qualified")
         self.assertEqual(len(leads[0]["signal_evidence"]), 6)
+
+    def test_certified_company_stops_before_scoring(self):
+        docs = [{"label": "Test", "url": "https://example.com/news",
+                 "text": "Acme raised a Series B round for its enterprise SaaS platform."}]
+        candidate = {"companies": [{"name": "Acme", "stage": "B", "source_index": 0,
+                                     "quote": "Acme raised a Series B round"}]}
+        research = {**NO_RESEARCH, "certified": "Acme is SOC 2 Type II certified"}
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d, "read_feed", return_value=docs), \
+             patch.object(d, "gemini", side_effect=[candidate]) as gemini, \
+             patch.object(d, "find_domain", return_value="example.com"), \
+             patch.object(d.scraper, "research_company", return_value=research), \
+             patch.object(d, "find_contact") as find_contact:
+            leads = d.live_pipeline([])
+        self.assertEqual(leads[0]["status"], "dropped")
+        self.assertIn("SOC 2", leads[0]["evidence"])
+        self.assertEqual(gemini.call_count, 1)       # only candidate extraction, no scoring call
+        find_contact.assert_not_called()
 
 
 if __name__ == "__main__":

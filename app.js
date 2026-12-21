@@ -175,7 +175,7 @@ function discoveryView(){
   <button class="btn" data-refresh>Refresh</button>
   <label class="sr-only" for="run-select">Select discovery run</label>
   <select class="field" id="run-select" ${!d.runs.length?'disabled':''}>${d.runs.map(r=>`<option value="${r.id}" ${r.id===d.selected_run?'selected':''}>Run #${r.id} · ${esc(r.started.slice(0,16).replace('T',' '))} · ${esc(r.mode)}</option>`).join('')}</select></div>
-  <p class="muted">Gemini ${d.config.gemini?'configured':'not configured'} · Hunter ${d.config.hunter?'configured':'not configured'}. Live runs may use provider credits.</p>
+  <p class="muted">Gemini ${d.config.gemini?'configured':'not configured'} · Hunter ${d.config.hunter?'configured':'not configured'} · Firecrawl ${d.config.firecrawl?'configured':'not configured (JavaScript pages stay unread)'}. Live runs may use provider credits.</p>
   ${current?`<div class="hint">Run #${current.id} · ${esc(current.status)} · ${esc(current.trigger)} · ${esc(current.mode)}${current.warnings.length?'<ul>'+current.warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':''}</div>`:''}</section>
   <section class="panel"><div class="panel-head"><div><h2>Daily Lead Records</h2><p>Inspect evidence and import records into the review workspace.</p></div><span class="tag blue">${d.leads.length} records</span></div>
   ${d.leads.length?`<div class="table-wrap"><table><thead><tr><th>Company</th><th>ICP Score</th><th>Status</th><th>Contact</th><th>Details</th></tr></thead><tbody>
@@ -214,6 +214,7 @@ function sourceLink(source){
   const url=String(source.url||'');
   return /^https:\/\//i.test(url)?`<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(source.label||url)} ↗</a>`:esc(source.label||url);
 }
+const fetchLabels={plain:'Direct',firecrawl:'Firecrawl',api:'Job board API',missing:'Not found',blocked:'Blocked by site',robots:'Disallowed by robots.txt',error:'Network error'};
 function openDiscoveryLead(id){
   const lead=discoveryState.data?.leads.find(l=>l.id===id);
   if(!lead)return;
@@ -226,6 +227,7 @@ function openDiscoveryLead(id){
   <div class="form-row"><span class="label">Fit Signals</span>${signals.map(([name,max],i)=>`<div class="signal"><span>${name}</span><b>${lead.points[i]}/${max}</b></div>`).join('')}</div>
   ${(lead.signal_evidence||[]).map(e=>`<div class="detail-box"><b>${esc(e.signal)}</b><p>“${esc(e.quote)}”</p>${sourceLink({label:'Evidence source',url:e.url})}</div>`).join('')}
   <div class="form-row"><span class="label">Sources</span><div class="actions">${(lead.sources||[]).map(sourceLink).join('')}</div></div>
+  ${lead.research_log?.length?`<details class="record"><summary>Pages fetched (${lead.research_log.length})</summary>${lead.research_log.map(e=>`<div class="signal"><span>${esc(e.url)}</span><span>${esc(fetchLabels[e.method]||e.method)}${e.cached?' · cached':''}${e.needs_js?' · needs JavaScript':''} · ${e.words} words</span></div>`).join('')}</details>`:''}
   <div class="dialog-footer"><button class="btn" data-close>Close</button><button class="btn primary" data-import="${lead.id}">Import to Workspace</button></div></div>`;
   dialog.showModal();
 }
