@@ -34,13 +34,13 @@ Indexed third-party references may be incomplete. Sites that require login or do
 
 ## Schedule
 
-While the server is running, the scheduler starts one run per weekday at or after 08:00 in the server’s local time. Starting the server later on a weekday catches up that day. The default is demo mode.
+Scheduling is off by default: demo runs are started by hand from **Lead Discovery**.
 
-Set `DISCOVERY_MODE=live` in `.env` to opt into scheduled live calls. Restart the server after changing settings. The scheduler does not run while the server is stopped. For unattended operation, run the service under your platform’s process manager.
+Set `DISCOVERY_MODE=live` in `.env` to opt into scheduled live calls. While the server is running, the scheduler then starts one live run per weekday at or after 08:00 in the server’s local time. Starting the server later on a weekday catches up that day. Restart the server after changing settings. The scheduler does not run while the server is stopped. For unattended operation, run the service under your platform’s process manager.
 
 ## Data and review
 
-Discovery runs and lead snapshots are stored in `data/growth.sqlite3`. Select a run to inspect its records and evidence. Import a lead into the existing qualification and draft-review workspace. Imported records and review decisions are stored in browser local storage as separate copies.
+Discovery runs and lead snapshots are stored in `data/growth.sqlite3`. Select a run to inspect its records and evidence. Import a lead into the existing qualification and draft-review workspace. Imported records and review decisions are stored in browser local storage as separate copies. The workspace starts with ten fictional prospects and no review history, so feedback metrics reflect only your own decisions.
 
 The review inbox is simulated. This project does not send real email or update a CRM or calendar.
 

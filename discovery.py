@@ -172,7 +172,9 @@ def role_rank(position, size=0):
     patterns = (["chief technology officer", "cto", "founder", "chief executive officer", "ceo"]
                 if 0 < size < 50 else
                 ["chief compliance officer", "head of compliance", "ciso", "chief information security officer",
-                 "head of security", "cto", "chief technology officer", "ceo", "chief executive officer", "founder"])
+                 "head of security", "head of it", "director of infrastructure", "cto",
+                 "chief technology officer", "vp engineering", "vp of engineering", "ceo",
+                 "chief executive officer", "founder"])
     for index, pattern in enumerate(patterns):
         if re.search(r"\b" + re.escape(pattern) + r"\b", role):
             return index
@@ -422,16 +424,19 @@ def snapshot(run_id=None):
             "config": {"gemini": bool(os.environ.get("GEMINI_API_KEY")),
                        "hunter": bool(os.environ.get("HUNTER_API_KEY")),
                        "schedule_mode": os.environ.get("DISCOVERY_MODE", "demo"),
-                       "schedule": "Weekdays at 08:00 server local time"}}
+                       "schedule": ("Weekdays at 08:00 server local time"
+                                    if os.environ.get("DISCOVERY_MODE") == "live" else "Manual runs only")}}
 
 
 def scheduler(stop_event):
+    """Start one live run per weekday. Demo data never changes, so demo mode does not schedule."""
     while not stop_event.is_set():
         current = datetime.now().astimezone()
         day = current.date().isoformat()
-        if current.weekday() < 5 and (current.hour, current.minute) >= (8, 0):
+        if (os.environ.get("DISCOVERY_MODE") == "live" and current.weekday() < 5
+                and (current.hour, current.minute) >= (8, 0)):
             try:
-                start_run(os.environ.get("DISCOVERY_MODE", "demo"), "scheduled", day)
+                start_run("live", "scheduled", day)
             except ValueError:
                 pass
         stop_event.wait(30)

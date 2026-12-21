@@ -25,13 +25,7 @@ const seedRows = [
   ['OrbitDesk','B2B SaaS','A',65,[15,15,10,10,5,10],'flagged','Recent funding announced, but audit timing is not confirmed.','Jamie Chen','CTO'],
   ['VectorLake','Analytics','B',76,[15,10,10,10,5,10],'flagged','Cloud platform serves regulated teams; certification status unclear.','Robin Das','VP Engineering'],
   ['PulseGrid','Dev tools','A',35,[5,5,10,5,5,5],'dropped','Primarily serves individual developers.','Morgan Roy','Founder'],
-  ['AcmeCart','Commerce','B',60,[10,5,5,5,5,5],'dropped','Consumer commerce focus with limited enterprise demand.','Dana Roy','CEO'],
-  ['Northstar Cloud','B2B SaaS','B',110,[25,20,15,15,10,10],'sent','Enterprise customers request audit evidence during procurement.','Avery Cole','Head of Compliance'],
-  ['TrustLayer','Fintech','C',180,[25,25,10,15,10,10],'sent','Hiring for an ISO 27001 readiness project.','Nina Rao','CISO'],
-  ['StackPilot','B2B SaaS','A',41,[20,20,15,10,5,10],'sent','New enterprise tier requires compliance documentation.','Leo Park','CTO'],
-  ['DataBridge','Analytics','B',90,[25,20,10,10,10,10],'sent','Enterprise analytics team is preparing for SOC 2.','Maya Sen','Head of Security'],
-  ['HelioWorks','B2B SaaS','B',80,[20,20,15,10,5,10],'sent','Compliance team announced a new audit preparation project.','Ira Mehta','Head of IT'],
-  ['MetricSpring','B2B SaaS','A',44,[20,20,10,10,5,10],'sent','Enterprise expansion is increasing security questionnaire requests.','Rae Shah','Founder']
+  ['AcmeCart','Commerce','B',60,[10,5,5,5,5,5],'dropped','Consumer commerce focus with limited enterprise demand.','Dana Roy','CEO']
 ];
 const colors = [['#e7eaff','#4859bd'],['#dff3ed','#197c68'],['#fff0da','#a46515'],['#eee4fa','#7551a8'],['#dff0fb','#276d9e']];
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -58,18 +52,10 @@ function draftFor(c,logs=[]){
 function makeSeed(){
   const companies=seedRows.map((r,i)=>({id:i+1,name:r[0],segment:r[1],stage:r[2],size:r[3],points:r[4],status:r[5],evidence:r[6],contact:r[7],role:r[8],email:`${r[7].toLowerCase().split(' ')[0]}@${r[0].toLowerCase().replace(/[^a-z]/g,'')}.example`,source:`https://${r[0].toLowerCase().replace(/[^a-z]/g,'')}.example/updates`,draft:'',sentText:''}));
   companies.forEach(c=>{c.b2b=c.name!=='AcmeCart'&&c.name!=='PulseGrid';c.draft=draftFor(c)});
-  const logs=companies.filter(c=>c.status==='sent').map((c,i)=>{
-    const original=c.draft.replace('That can make gathering audit evidence a time-consuming process.','We help companies automate compliance.');
-    const decision=i===0?'approved':i===4?'rejected':'edited';
-    const final=decision==='approved'?original:decision==='rejected'?'':c.draft;
-    c.sentText=final;
-    if(decision==='rejected') c.status='rejected';
-    const d=new Date(); d.setDate(d.getDate()-(6-i));
-    return {id:i+1,company:c.name,segment:c.segment,stage:c.stage,role:c.role,evidence:c.evidence,decision,original:decision==='approved'?final:original,final,reason:decision==='edited'?'Made the opening specific to the company signal.':decision==='rejected'?'Draft needs a stronger company-specific hook.':'Approved as written.',date:d.toISOString()};
-  });
-  return {companies,logs};
+  // Review history starts empty: feedback metrics only reflect real decisions.
+  return {companies,logs:[]};
 }
-const storageKey='sprinto-growth-workspace-v1';
+const storageKey='sprinto-growth-workspace-v2';
 let state;
 try {state=JSON.parse(localStorage.getItem(storageKey))||makeSeed()} catch {state=makeSeed()}
 let view='overview', filter='all', query='';
@@ -102,9 +88,8 @@ function weeklyScores(){
   return [...groups].map(([key,values])=>{const [week,role]=key.split('|');return {week,role,n:values.length,score:Math.round(values.reduce((a,b)=>a+b,0)/values.length)}})
     .sort((a,b)=>b.week.localeCompare(a.week)||a.role.localeCompare(b.role));
 }
-function metric(title,value,note,glyph){
-  const key={'▦':'building','▤':'list','✉':'mail','◷':'activity','×':'activity'}[glyph]||'chart';
-  return `<div class="card metric"><div class="metric-top"><span class="metric-icon">${icon(key)}</span></div><div class="metric-value">${value}</div><div class="metric-title">${title}</div><div class="metric-note">${note}</div></div>`;
+function metric(title,value,note,iconName){
+  return `<div class="card metric"><div class="metric-top"><span class="metric-icon">${icon(iconName)}</span></div><div class="metric-value">${value}</div><div class="metric-title">${title}</div><div class="metric-note">${note}</div></div>`;
 }
 function head(kicker,title,subtitle,action=''){return `<div class="page-head"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p class="sub">${subtitle}</p></div>${action}</div>`}
 function table(rows,mode){
@@ -119,7 +104,7 @@ function overview(){
   const pending=state.companies.filter(c=>c.status==='pending');
   const ready=state.logs.length>=5;
   return head('Growth Operations','Outbound Overview','Track prospect fit, draft reviews and learning signals in one workspace.', `<a class="btn primary" href="#review" data-go="review">Open Review Queue ${icon('arrow')}</a>`)+
-  `<div class="metrics">${metric('Companies in list',n,'Current sample list','▦')}${metric('Awaiting review',pending.length,'Drafts need your decision','▤')}${metric('Test sent',count('sent'),'Delivered to test inbox','✉')}${metric('Disagreement',ready?avg()+'/100':'—','Lower is better · '+state.logs.length+' reviews','◷')}</div>
+  `<div class="metrics">${metric('Companies in list',n,'Current sample list','building')}${metric('Awaiting review',pending.length,'Drafts need your decision','list')}${metric('Test sent',count('sent'),'Delivered to test inbox','mail')}${metric('Disagreement',ready?avg()+'/100':'—','Lower is better · '+state.logs.length+' reviews','activity')}</div>
   <div class="overview-grid"><section class="panel"><div class="panel-head"><div><h2>Prospect Pipeline</h2><p>Distribution across the current list</p></div><span class="tag blue">${n} companies</span></div>
   <div class="pipeline-visual"><div class="donut" role="img" aria-label="Prospect distribution. ${stages.map(s=>s[0]+' '+s[1]).join(', ')}" style="background:${segments?'conic-gradient('+segments+')':'#e7ecf4'}"><div><strong>${n}</strong><span>Total</span></div></div>
   <div class="legend">${stages.map(s=>`<div class="legend-row"><i class="dot" aria-hidden="true" style="background:${s[2]}"></i>${s[0]}<b>${s[1]}</b></div>`).join('')}</div></div></section>
@@ -128,8 +113,11 @@ function overview(){
   <a class="link-btn" href="#feedback" data-go="feedback">Explore Feedback ${icon('arrow')}</a></section></div>
   <section class="panel"><div class="panel-head"><div><h2>Drafts Waiting for Review</h2><p>Inspect the evidence and approve, edit or reject each draft.</p></div><a class="link-btn" href="#review" data-go="review">View Queue ${icon('arrow')}</a></div>${table(pending.slice(0,5),'review')}</section>`;
 }
+function visibleRows(kind){
+  return state.companies.filter(c=>(kind==='review'?c.status==='pending':true)&&(filter==='all'||c.status===filter)&&[c.name,c.segment,c.contact].join(' ').toLowerCase().includes(query.toLowerCase()));
+}
 function listView(kind){
-  const rows=state.companies.filter(c=>(kind==='review'?c.status==='pending':true)&&(filter==='all'||c.status===filter)&&[c.name,c.segment,c.contact].join(' ').toLowerCase().includes(query.toLowerCase()));
+  const rows=visibleRows(kind);
   const title=kind==='review'?'Review queue':'Company qualification';
   return head(kind==='review'?'Human Review':'Prospect Research',title,kind==='review'?'Review each draft against its company evidence before test delivery.':'Inspect the six fit signals and route prospects using the qualification thresholds.',kind==='qualification'?'<button class="btn primary" data-add>+ Add Company</button>':'')+
   `<section class="panel"><div class="toolbar"><label class="sr-only" for="search">Search companies or contacts</label><input class="field search" id="search" name="search" type="search" autocomplete="off" placeholder="Search companies or contacts…" value="${esc(query)}">${kind==='qualification'?`<label class="sr-only" for="filter">Filter by status</label><select class="field" id="filter" name="status"><option value="all">All statuses</option>${Object.keys(labels).map(s=>`<option value="${s}" ${filter===s?'selected':''}>${labels[s]}</option>`).join('')}</select>`:''}<span id="result-count" class="tag blue" aria-live="polite">${rows.length} companies</span></div><div id="results">${table(rows,kind==='review'?'review':'qualification')}</div></section>`;
@@ -137,7 +125,7 @@ function listView(kind){
 function feedback(){
   const n=state.logs.length, edits=state.logs.filter(l=>l.decision==='edited').length, rejects=state.logs.filter(l=>l.decision==='rejected').length;
   return head('Learning signals','Feedback loop','Measure the gap between the original draft and the reviewer’s decision.')+
-  `<div class="metric-grid-3">${metric('Disagreement',n>=5?avg()+'/100':'—','Minimum 5 reviews to display','◷')}${metric('Edit frequency',n>=5?Math.round(edits/n*100)+'%':'—','Edited / reviewed','▤')}${metric('Rejection rate',n>=5?Math.round(rejects/n*100)+'%':'—','Rejected / reviewed','×')}</div>
+  `<div class="metric-grid-3">${metric('Disagreement',n>=5?avg()+'/100':'—','Minimum 5 reviews to display','activity')}${metric('Edit frequency',n>=5?Math.round(edits/n*100)+'%':'—','Edited / reviewed','list')}${metric('Rejection rate',n>=5?Math.round(rejects/n*100)+'%':'—','Rejected / reviewed','activity')}</div>
   <section class="panel"><div class="panel-head"><div><h2>Weekly disagreement by role</h2><p>Weeks begin Monday. Scores require at least 5 reviews per role.</p></div></div>
   <div class="table-wrap"><table><thead><tr><th>Week of</th><th>Contact role</th><th>Reviews</th><th>Disagreement</th></tr></thead><tbody>
   ${weeklyScores().map(w=>`<tr><td>${esc(w.week)}</td><td>${esc(w.role)}</td><td>${w.n}</td><td>${w.n>=5?w.score+'/100':'<span class="muted">Insufficient data</span>'}</td></tr>`).join('')}
@@ -164,9 +152,9 @@ function discoveryView(){
   const running=d.runs.some(r=>r.status==='running');
   const qualified=d.leads.filter(l=>l.status==='qualified').length;
   return intro+`<div class="metric-grid-3">
-  ${metric('Companies Shortlisted',d.leads.length,'Selected run','▦')}
-  ${metric('ICP Qualified',qualified,'With a contact record','▤')}
-  ${metric('Needs Review',d.leads.filter(l=>['fit_review','needs_contact'].includes(l.status)).length,'Fit or contact check','◷')}</div>
+  ${metric('Companies Shortlisted',d.leads.length,'Selected run','building')}
+  ${metric('ICP Qualified',qualified,'With a contact record','list')}
+  ${metric('Needs Review',d.leads.filter(l=>['fit_review','needs_contact'].includes(l.status)).length,'Fit or contact check','activity')}</div>
   <section class="panel"><div class="panel-head"><div><h2>Discovery Runs</h2><p>${esc(d.config.schedule)} · ${esc(d.config.schedule_mode)} mode</p></div></div>
   <div class="toolbar"><button class="btn primary" data-run="demo" ${running||discoveryState.busy?'disabled':''}>Run Demo</button>
   <button class="btn" data-run="live" ${running||discoveryState.busy||!d.config.gemini?'disabled':''}>Run Live Discovery</button>
@@ -398,7 +386,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='search'){
     query=e.target.value;
     updateUrl(true);
-    const rows=state.companies.filter(c=>(view==='review'?c.status==='pending':true)&&(filter==='all'||c.status===filter)&&[c.name,c.segment,c.contact].join(' ').toLowerCase().includes(query.toLowerCase()));
+    const rows=visibleRows(view);
     document.getElementById('results').innerHTML=table(rows,view==='review'?'review':'qualification');
     document.getElementById('result-count').textContent=rows.length+' companies';
   }

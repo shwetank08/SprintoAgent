@@ -45,6 +45,8 @@ class DiscoveryTests(unittest.TestCase):
         self.assertLess(d.role_rank("Head of Compliance", 100), d.role_rank("CTO", 100))
         self.assertEqual(d.role_rank("Head of Compliance", 40), 999)
         self.assertLess(d.role_rank("CTO", 40), 999)
+        self.assertLess(d.role_rank("Head of IT", 100), d.role_rank("VP Engineering", 100))
+        self.assertLess(d.role_rank("VP Engineering", 100), d.role_rank("Founder", 100))
         docs = [{"text": "Acme raised a Series B round for its SaaS platform."}]
         self.assertTrue(d.grounded("Series B round", docs, 0))
         self.assertFalse(d.grounded("Invented evidence", docs, 0))
