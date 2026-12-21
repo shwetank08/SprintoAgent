@@ -1,0 +1,66 @@
+import http.client
+import json
+import tempfile
+import threading
+import time
+import unittest
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+import discovery
+from server import Handler
+
+
+class QuietHandler(Handler):
+    def log_message(self, *args):
+        pass
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.path = patch.object(discovery, "DB_PATH", Path(self.temp.name) / "test.sqlite3")
+        self.path.start()
+        discovery.init_db()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.thread.join()
+        self.server.server_close()
+        self.path.stop()
+        self.temp.cleanup()
+
+    def request(self, method, path, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        headers = {"Content-Type": "application/json"} if body else {}
+        try:
+            conn.request(method, path, body=body, headers=headers)
+            response = conn.getresponse()
+            return response.status, response.read()
+        finally:
+            conn.close()
+
+    def test_dashboard_and_demo_api(self):
+        status, page = self.request("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Lead Discovery", page)
+        status, body = self.request("POST", "/api/discovery/run", json.dumps({"mode": "demo"}))
+        self.assertEqual(status, 202)
+        run_id = json.loads(body)["run_id"]
+        for _ in range(100):
+            status, body = self.request("GET", f"/api/discovery?run={run_id}")
+            snap = json.loads(body)
+            if snap["runs"][0]["status"] != "running":
+                break
+            time.sleep(.02)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(snap["leads"]), 10)
+        self.assertEqual(snap["runs"][0]["status"], "completed")
+
+
+if __name__ == "__main__":
+    unittest.main()
