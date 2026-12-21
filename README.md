@@ -32,6 +32,8 @@ Paste up to 25 company websites into **Monday List**, one per line (full URLs, `
 4. Drops companies outside Series A–C (seed, Series D or later, public). If the stage cannot be confirmed from a quoted source, the company goes to **Fit Review** marked "Funding stage not confirmed".
 5. Looks up a contact with Hunter only for B2B companies scoring 70 or more with a confirmed Series A–C stage, so unconfirmed companies never use Hunter credits.
 
+If none of a company's own pages can be read (blocked, disallowed by `robots.txt`, empty even after rendering, or no website found), it is scored from news alone and always goes to **Fit Review** with the reason, never dropped or qualified automatically: a low score there means missing evidence, not a bad fit. Only a quoted funding stage outside Series A–C still drops it.
+
 ### Funding news
 
 **Find from funding news** finds companies instead of being given them. Gemini is required for both kinds of run. Hunter is optional, though leads without a resolved contact remain in **Needs Contact**. Both use provider credits. The news pipeline

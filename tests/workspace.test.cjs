@@ -85,4 +85,8 @@ run("go('feedback')");
 assert.match(element('content').innerHTML,/Weekly disagreement by role/);
 run("go('inbox')");
 assert.match(element('content').innerHTML,/InvoiceQ/);
+// Weeks start on the local Monday, in any time zone (run with TZ=Asia/Kolkata to check UTC+ zones).
+run(`state.logs.push({company:'X',role:'Week test',decision:'approved',original:'a',final:'a',date:new Date(2026,11,21,10,0).toISOString()},
+                    {company:'Y',role:'Week test',decision:'approved',original:'a',final:'a',date:new Date(2026,11,27,23,0).toISOString()})`);
+assert.equal(run("JSON.stringify(weeklyScores().filter(w=>w.role==='Week test').map(w=>[w.week,w.n]))"),'[["2026-12-21",2]]');
 console.log('Workspace checks passed.');

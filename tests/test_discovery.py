@@ -8,6 +8,8 @@ from unittest.mock import patch
 import discovery as d
 
 NO_RESEARCH = {"docs": [], "log": [], "certified": None, "open_roles": None, "security_roles": None}
+HOMEPAGE_ONLY = {**NO_RESEARCH, "docs": [{"label": "Homepage (direct)", "url": "https://example.com/",
+                                          "text": "Example builds an enterprise SaaS platform."}]}
 
 
 class DiscoveryTests(unittest.TestCase):
@@ -86,14 +88,14 @@ class DiscoveryTests(unittest.TestCase):
              patch.object(d, "read_feed", return_value=docs), \
              patch.object(d, "gemini", side_effect=[candidate, score]), \
              patch.object(d, "find_domain", return_value="example.com"), \
-             patch.object(d.scraper, "research_company", return_value=NO_RESEARCH), \
+             patch.object(d.scraper, "research_company", return_value=HOMEPAGE_ONLY), \
              patch.object(d, "indexed_signals", return_value=[]), \
              patch.object(d, "find_contact", return_value={"contact": "Alex Lee", "role": "CTO", "email": "alex@example.com"}):
             leads = d.live_pipeline([])
         self.assertEqual(len(leads), 1)
-        self.assertEqual(leads[0]["score"], 85)          # no pages read, so no certification-gap points
+        self.assertEqual(leads[0]["score"], 92)          # homepage read, no trust page: certification gap 7
         self.assertEqual(leads[0]["status"], "qualified")
-        self.assertEqual(len(leads[0]["signal_evidence"]), 5)
+        self.assertEqual(len(leads[0]["signal_evidence"]), 6)
 
     def test_gemini_defaults_to_flash_lite_and_retries_once_on_rate_limit(self):
         import json
@@ -230,9 +232,11 @@ class DiscoveryTests(unittest.TestCase):
         find_contact.assert_not_called()
 
     def test_unreadable_site_with_no_sources_is_flagged_not_scored(self):
-        lead, gemini, _ = self.run_list({**NO_RESEARCH, "unreadable": "blocked"}, {})
+        blocked = {**NO_RESEARCH, "unreadable": "blocked", "log": [{"url": "https://acme.com/", "method": "blocked",
+                                                                     "cached": False, "words": 0}]}
+        lead, gemini, _ = self.run_list(blocked, {})
         self.assertEqual(lead["status"], "fit_review")
-        self.assertIn("blocked", lead["evidence"])
+        self.assertIn("blocks automated visitors", lead["evidence"])
         gemini.assert_not_called()
 
     def test_list_run_is_stored(self):
@@ -281,6 +285,53 @@ class DiscoveryTests(unittest.TestCase):
         lead, _, _ = self.run_list(research, score)
         gap = [e for e in lead["signal_evidence"] if e["signal"] == "Certification gap"][0]
         self.assertEqual((lead["points"][d.GAP], gap["url"]), (15, "https://acme.com/security"))
+
+    def test_unreadable_site_goes_to_fit_review_not_dropped(self):
+        # tldraw in run #6: empty homepage, robots.txt blocks the rest; scored 32 from news alone.
+        log = [{"url": "https://acme.com/", "method": "empty", "cached": False, "words": 0},
+               {"url": "https://acme.com/trust", "method": "robots", "cached": False, "words": 0}]
+        news = [{"label": "Funding news", "url": "https://news.example/1",
+                 "text": "Acme helps enterprise finance teams. Acme raised a $20M Series B led by Example Ventures."}]
+        _, score = self.list_score("B", "Acme raised a $20M Series B", points=(10, 0, 7, 0, 5, 10))
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d.scraper, "research_company", return_value={**NO_RESEARCH, "log": log}), \
+             patch.object(d, "funding_news", return_value=news), \
+             patch.object(d, "indexed_signals", return_value=[]), \
+             patch.object(d, "gemini", return_value=score), \
+             patch.object(d, "find_contact") as find_contact:
+            lead = d.list_pipeline(["acme.com"], [])[0]
+        self.assertEqual(lead["status"], "fit_review")         # not "dropped" for missing evidence
+        self.assertIn("empty even after rendering; its robots.txt disallows", lead["evidence"])
+        self.assertEqual(lead["site_unread"], d.unread_reason("acme.com", log))
+        find_contact.assert_not_called()
+
+    def test_unreadable_site_is_never_qualified_or_looked_up(self):
+        log = [{"url": "https://acme.com/", "method": "blocked", "cached": False, "words": 0}]
+        news = [{"label": "Funding news", "url": "https://news.example/1",
+                 "text": "Acme helps enterprise finance teams. Acme raised a $20M Series B led by Example Ventures."}]
+        _, score = self.list_score("B", "Acme raised a $20M Series B")       # a high score, from news only
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d.scraper, "research_company", return_value={**NO_RESEARCH, "log": log}), \
+             patch.object(d, "funding_news", return_value=news), \
+             patch.object(d, "indexed_signals", return_value=[]), \
+             patch.object(d, "gemini", return_value=score), \
+             patch.object(d, "find_contact") as find_contact:
+            lead = d.list_pipeline(["acme.com"], [])[0]
+        self.assertEqual(lead["status"], "fit_review")
+        self.assertIn("blocks automated visitors", lead["evidence"])
+        find_contact.assert_not_called()
+
+    def test_unreadable_site_outside_a_to_c_is_still_dropped(self):
+        log = [{"url": "https://acme.com/", "method": "robots", "cached": False, "words": 0}]
+        news = [{"label": "Funding news", "url": "https://news.example/1", "text": "Acme raised a $3M seed round to grow."}]
+        _, score = self.list_score("seed", "Acme raised a $3M seed round")
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d.scraper, "research_company", return_value={**NO_RESEARCH, "log": log}), \
+             patch.object(d, "funding_news", return_value=news), \
+             patch.object(d, "indexed_signals", return_value=[]), \
+             patch.object(d, "gemini", return_value=score):
+            lead = d.list_pipeline(["acme.com"], [])[0]
+        self.assertEqual(lead["status"], "dropped")            # a quoted seed round is a fact, not a gap
 
     def test_certified_company_stops_before_scoring(self):
         docs = [{"label": "Test", "url": "https://example.com/news",

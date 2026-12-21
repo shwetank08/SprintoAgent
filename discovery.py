@@ -455,6 +455,19 @@ def why(error):
     return f"{type(error).__name__}: {str(error)[:160]}"
 
 
+UNREAD = {"robots": "its robots.txt disallows reading it", "blocked": "it blocks automated visitors",
+          "empty": "its pages were empty even after rendering", "missing": "its pages were not found",
+          "error": "network error", "plain": "its pages need JavaScript and no Firecrawl key is set"}
+
+
+def unread_reason(domain, log):
+    """Why none of the company's own pages gave any text, in plain words."""
+    if not domain:
+        return "no website was found for it"
+    reasons = list(dict.fromkeys(UNREAD[e["method"]] for e in log if e["method"] in UNREAD))
+    return "; ".join(reasons) or "no readable pages"
+
+
 def evaluate_company(name, stage, news, domain, warnings):
     """Research, score and find a contact for one company. Returns a lead, or None on failure.
 
@@ -483,9 +496,10 @@ def evaluate_company(name, stage, news, domain, warnings):
     if listed:
         sources.extend(funding_news(name, domain))
     sources.extend(indexed_signals(name))
-    if not research["docs"] and not sources:
-        reason = research.get("unreadable") or "no readable pages"
-        return summary_lead("fit_review", f"Website could not be read ({reason}) and no public sources were found.")
+    site_unread = None if research["docs"] else unread_reason(domain, research["log"])
+    if site_unread and not sources:
+        return summary_lead("fit_review", f"Website could not be read ({site_unread}) and no public sources "
+                                          "were found. Check it yourself before deciding.", site_unread=site_unread)
     rubric = "\n".join(f"- {signal} (max {dict(SIGNALS)[signal]}): " +
                        "; ".join(f"{pts} = {text}" for pts, text in sorted(levels.items(), reverse=True))
                        for signal, levels in RUBRIC)
@@ -576,8 +590,15 @@ def evaluate_company(name, stage, news, domain, warnings):
         summary = f"Outside Series A–C ({stage}). " + summary
     elif stage == "unknown" and status != "dropped":
         summary = "Funding stage not confirmed; check before outreach. " + summary
+    if site_unread and stage not in ("seed", "later", "public"):
+        # Scored from news alone: a low score means missing evidence, not a bad fit, and a high one
+        # is unverified. A person decides; no Hunter credit is spent on it.
+        status = "fit_review"
+        summary = (f"Website could not be read ({site_unread}); scored from news and indexed sources only. "
+                   "Check the site yourself before deciding. " + summary)
+        extra["site_unread"] = site_unread
     contact = {}
-    if result.get("b2b") and saas and score >= 70 and stage in ("A", "B", "C"):
+    if result.get("b2b") and saas and score >= 70 and stage in ("A", "B", "C") and not site_unread:
         # Contact lookups use Hunter credits, so only confirmed Series A-C SaaS fits get one.
         if domain:
             try:

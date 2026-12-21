@@ -81,7 +81,8 @@ function weeklyScores(){
   const groups=new Map();
   for(const l of state.logs){
     const d=new Date(l.date);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));
-    const key=d.toISOString().slice(0,10)+'|'+l.role;
+    // Local date, not toISOString(): in UTC+ time zones local midnight is still the previous day in UTC.
+    const key=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')+'|'+l.role;
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(disagreement(l));
   }
