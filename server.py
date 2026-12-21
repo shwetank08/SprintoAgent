@@ -11,11 +11,25 @@ import discovery
 
 
 _static_cache = {}
+DIST = discovery.ROOT / "web" / "dist"          # the built React app (npm run build in web/)
+TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
+         ".json": "application/json", ".woff2": "font/woff2", ".woff": "font/woff", ".png": "image/png",
+         ".ico": "image/x-icon", ".txt": "text/plain"}
+TEXT = {".html", ".js", ".css", ".svg", ".json", ".txt"}
 
 
-def static_file(name):
+def dist_file(url_path):
+    """Map a URL path to a file in web/dist, or None. Never leaves the dist folder."""
+    relative = url_path.lstrip("/") or "index.html"
+    path = (DIST / relative).resolve()
+    if not path.is_relative_to(DIST.resolve()) or not path.is_file():
+        return None
+    return path
+
+
+def static_file(path):
     """Return (etag, bytes, gzipped bytes), re-reading only when the file changes."""
-    path = discovery.ROOT / name
+    name = str(path)
     stat = path.stat()
     key = (stat.st_mtime_ns, stat.st_size)
     cached = _static_cache.get(name)
@@ -36,21 +50,23 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def send_static(self, name, kind):
-        """Serve a dashboard file gzipped, revalidated by ETag instead of re-downloaded."""
-        etag, plain, packed = static_file(name)
+    def send_static(self, path):
+        """Serve a built file gzipped. Hashed /assets/ files are cached for good; the rest revalidate."""
+        kind = TYPES.get(path.suffix, "application/octet-stream")
+        caching = ("public, max-age=31536000, immutable" if path.parent.name == "assets" else "no-cache")
+        etag, plain, packed = static_file(path)
         if self.headers.get("If-None-Match") == etag:
             self.send_response(304)
             self.send_header("ETag", etag)
             self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             return
-        use_gzip = "gzip" in self.headers.get("Accept-Encoding", "")
+        use_gzip = "gzip" in self.headers.get("Accept-Encoding", "") and path.suffix in TEXT
         body = packed if use_gzip else plain
         self.send_response(200)
-        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Type", kind + ("; charset=utf-8" if path.suffix in TEXT else ""))
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", caching)
         self.send_header("ETag", etag)
         self.send_header("Vary", "Accept-Encoding")
         if use_gzip:
@@ -72,14 +88,34 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 self.send_json(400, {"error": "Enter a valid run ID."})
             return
-        files = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-                 "/styles.css": ("styles.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
-                 "/fx.js": ("fx.js", "text/javascript"), "/motion.js": ("motion.js", "text/javascript"),
-                 "/vendor/gsap.min.js": ("vendor/gsap.min.js", "text/javascript")}
-        if url.path in files:
-            self.send_static(*files[url.path])
-        else:
+        if url.path == "/api/leads":
+            self.send_json(200, {"leads": discovery.all_leads()})
+            return
+        if url.path == "/api/settings":
+            self.send_json(200, discovery.settings())
+            return
+        if url.path == "/api/page":
+            target = parse_qs(url.query).get("url", [""])[0]
+            page = discovery.cached_page(target) if target.startswith(("http://", "https://")) else None
+            if page:
+                self.send_json(200, page)
+            else:
+                self.send_json(404, {"error": "That page is not in the 7-day scraper cache."})
+            return
+        if url.path.startswith("/api/"):
             self.send_json(404, {"error": "Page not found."})
+            return
+        path = dist_file(url.path)
+        if path is None and "." not in url.path.rsplit("/", 1)[-1]:
+            path = dist_file("/index.html")     # client-side routes like /review or /prospects/12
+        if path is None:
+            if not (DIST / "index.html").is_file():
+                self.send_body(503, b"The dashboard is not built yet. Run: npm --prefix web install && "
+                                    b"npm --prefix web run build", "text/plain; charset=utf-8")
+            else:
+                self.send_json(404, {"error": "Page not found."})
+            return
+        self.send_static(path)
 
     def do_POST(self):
         if urlsplit(self.path).path != "/api/discovery/run":

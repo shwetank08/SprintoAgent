@@ -1,0 +1,133 @@
+// Shapes of the real data: the discovery API (server.py) and the review workspace in localStorage.
+
+export type LeadStatus = 'qualified' | 'needs_contact' | 'fit_review' | 'dropped';
+export type Stage = 'A' | 'B' | 'C' | 'seed' | 'later' | 'public' | 'unknown' | string;
+export type FetchMethod = 'plain' | 'firecrawl' | 'empty' | 'api' | 'missing' | 'blocked' | 'robots' | 'error';
+
+export interface ResearchEntry {
+  url: string;
+  method: FetchMethod | string;
+  cached?: boolean;
+  words: number;
+  needs_js?: boolean;
+}
+
+export interface SignalEvidence {
+  signal: string;
+  quote?: string;
+  url?: string;
+  points?: number;
+  reason?: string;
+  computed?: boolean;
+}
+
+export interface Source {
+  label: string;
+  url: string;
+}
+
+export interface Lead {
+  id: number;
+  name: string;
+  domain?: string;
+  stage: Stage;
+  segment?: string;
+  size?: number;
+  points: number[];
+  score: number;
+  status: LeadStatus;
+  b2b?: boolean;
+  saas?: boolean;
+  evidence: string;
+  source?: string;
+  sources?: Source[];
+  signal_evidence?: SignalEvidence[];
+  research_log?: ResearchEntry[];
+  open_roles?: number | null;
+  site_unread?: string;
+  certified_quote?: string;
+  stage_quote?: string;
+  stage_url?: string;
+  contact?: string;
+  role?: string;
+  email?: string;
+  contact_source?: string;
+  contact_confidence?: number | null;
+  run_id?: number;
+  run_started?: string;
+  run_mode?: string;
+}
+
+export interface Run {
+  id: number;
+  started: string;
+  finished?: string | null;
+  mode: 'live' | 'list' | string;
+  trigger: string;
+  status: 'running' | 'completed' | 'failed' | string;
+  warnings: string[];
+  lead_count: number;
+}
+
+export interface DiscoverySnapshot {
+  runs: Run[];
+  selected_run: number | null;
+  leads: Lead[];
+  config: { gemini: boolean; hunter: boolean; firecrawl: boolean; schedule: string };
+}
+
+export interface Settings {
+  signals: { name: string; max: number; computed: boolean; tiers: { points: number; rule: string }[] }[];
+  thresholds: { qualified: number; review: number };
+  stages: { allowed: string[]; dropped: string[]; unknown: string };
+  ladder: string[];
+  ladder_small: string[];
+  small_company: number;
+  scraper: { max_pages: number; thin_words: number; page_chars: number; cache_days: number; user_agent: string };
+  list_limit: number;
+  model: string;
+  providers: { gemini: boolean; hunter: boolean; firecrawl: boolean; gmail: boolean; calendar: boolean };
+  schedule: string;
+}
+
+export interface CachedPage {
+  url: string;
+  method: string;
+  text: string;
+  words: number;
+}
+
+// Review workspace (browser storage, key sprinto-growth-workspace-v3).
+export type CompanyStatus = 'pending' | 'flagged' | 'dropped' | 'sent' | 'rejected';
+
+export interface Company extends Omit<Lead, 'status' | 'id'> {
+  id: number;
+  status: CompanyStatus;
+  contact: string;
+  role: string;
+  email: string;
+  draft: string;
+  sentText: string;
+}
+
+export type Decision = 'approved' | 'edited' | 'rejected';
+
+export interface ReviewLog {
+  id: number;
+  company: string;
+  segment?: string;
+  stage: Stage;
+  role: string;
+  evidence: string;
+  decision: Decision;
+  original: string;
+  final: string;
+  reason: string;
+  date: string;
+  score?: number;
+}
+
+export interface Workspace {
+  companies: Company[];
+  logs: ReviewLog[];
+}

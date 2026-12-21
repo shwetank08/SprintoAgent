@@ -1,0 +1,66 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  --color-base: #0a0a0c;
+  --color-surface: #111114;
+  --color-surface-2: #16161a;
+  --color-surface-3: #1c1c21;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.16);
+  --color-ink: #f4f4f5;
+  --color-muted: #a1a1aa;
+  --color-faint: #71717a;
+  --color-accent: #5e6ad2;
+  --color-accent-hover: #6e79db;
+  --color-accent-soft: rgb(94 106 210 / 0.14);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-base);
+    /* Focused or scrolled-to elements stay clear of the sticky mobile header. */
+    scroll-padding-top: 64px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  @media (pointer: fine) {
+    html { overscroll-behavior: none; }
+  }
+  body {
+    @apply bg-base font-sans text-[13px] leading-5 text-ink antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  h1, h2, h3 { text-wrap: balance; @apply tracking-tight; }
+  button, a { touch-action: manipulation; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 4px; }
+  ::selection { background: rgb(94 106 210 / 0.35); }
+  select option { background: var(--color-surface-2); color: var(--color-ink); }
+  * { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.12) transparent; }
+}
+
+/* Only colors change on interaction: no movement, glow or cursor effects. */
+@utility interactive {
+  transition: background-color 150ms, border-color 150ms, color 150ms, box-shadow 150ms;
+}
+
+@layer components {
+
+  .btn {
+    @apply interactive inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-line bg-surface-2 px-3 text-[13px] font-medium text-ink whitespace-nowrap hover:border-line-strong hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary { @apply border-transparent bg-accent text-white hover:border-transparent hover:bg-accent-hover; }
+  .btn-danger { @apply text-rose-300 hover:border-rose-400/30 hover:bg-rose-500/10; }
+  .btn-ghost { @apply border-transparent bg-transparent text-muted hover:border-transparent hover:bg-white/5 hover:text-ink; }
+
+  .field {
+    @apply interactive w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-[13px] text-ink placeholder:text-faint hover:border-line-strong focus:border-accent focus:outline-none;
+  }
+  .label { @apply text-[11px] font-medium tracking-wide text-faint uppercase; }
+  .num { @apply font-mono tabular-nums; }
+  .card { @apply rounded-lg border border-line bg-surface; }
+}

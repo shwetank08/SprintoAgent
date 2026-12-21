@@ -251,14 +251,16 @@ def find_domain(name):
     return ""
 
 
+LADDER_SMALL = ["chief technology officer", "cto", "founder", "chief executive officer", "ceo"]   # under 50 people
+LADDER = ["chief compliance officer", "head of compliance", "ciso", "chief information security officer",
+          "head of security", "head of it", "director of infrastructure", "cto",
+          "chief technology officer", "vp engineering", "vp of engineering", "ceo",
+          "chief executive officer", "founder"]
+
+
 def role_rank(position, size=0):
     role = (position or "").lower()
-    patterns = (["chief technology officer", "cto", "founder", "chief executive officer", "ceo"]
-                if 0 < size < 50 else
-                ["chief compliance officer", "head of compliance", "ciso", "chief information security officer",
-                 "head of security", "head of it", "director of infrastructure", "cto",
-                 "chief technology officer", "vp engineering", "vp of engineering", "ceo",
-                 "chief executive officer", "founder"])
+    patterns = LADDER_SMALL if 0 < size < 50 else LADDER
     for index, pattern in enumerate(patterns):
         if re.search(r"\b" + re.escape(pattern) + r"\b", role):
             return index
@@ -704,6 +706,54 @@ def snapshot(run_id=None):
                        "firecrawl": bool(os.environ.get("FIRECRAWL_API_KEY")),
                        "schedule": ("Weekdays at 08:00 server local time"
                                     if os.environ.get("DISCOVERY_MODE") == "live" else "Manual runs only")}}
+
+
+def all_leads(limit=1000):
+    """Every lead from every run, newest first, with the run it came from."""
+    with connect() as db:
+        rows = db.execute("""SELECT l.id, l.run_id, l.payload, r.started, r.mode FROM leads l
+                             JOIN runs r ON r.id = l.run_id ORDER BY l.id DESC LIMIT ?""", (limit,)).fetchall()
+    return [{**json.loads(row["payload"]), "id": row["id"], "run_id": row["run_id"],
+             "run_started": row["started"], "run_mode": row["mode"]} for row in rows]
+
+
+def settings():
+    """The rules the pipeline applies, read from code, so the dashboard shows what really runs."""
+    rubric = dict(RUBRIC)
+    return {
+        "signals": [{"name": name, "max": maximum, "computed": name == "Certification gap",
+                     "tiers": ([{"points": 15, "rule": "a trust or security page was read and claims no certification"},
+                                {"points": 7, "rule": "other pages were read, but no trust or security page exists"},
+                                {"points": 0, "rule": "nothing from the company's own site could be read"}]
+                               if name == "Certification gap" else
+                               [{"points": points, "rule": rule} for points, rule in
+                                sorted(rubric[name].items(), reverse=True)])}
+                    for name, maximum in SIGNALS],
+        "thresholds": {"qualified": 70, "review": 40},
+        "stages": {"allowed": ["A", "B", "C"], "dropped": ["seed", "later", "public"],
+                   "unknown": "Fit review, never a Hunter lookup"},
+        "ladder": LADDER, "ladder_small": LADDER_SMALL, "small_company": 50,
+        "scraper": {"max_pages": scraper.MAX_PAGES, "thin_words": scraper.THIN_WORDS,
+                    "page_chars": scraper.PAGE_CHARS, "cache_days": scraper.CACHE_DAYS,
+                    "user_agent": scraper.USER_AGENT},
+        "list_limit": LIST_LIMIT,
+        "model": os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL,
+        "providers": {"gemini": bool(os.environ.get("GEMINI_API_KEY")),
+                      "hunter": bool(os.environ.get("HUNTER_API_KEY")),
+                      "firecrawl": bool(os.environ.get("FIRECRAWL_API_KEY")),
+                      "gmail": False, "calendar": False},
+        "schedule": ("Weekdays at 08:00 server local time" if os.environ.get("DISCOVERY_MODE") == "live"
+                     else "Manual runs only"),
+    }
+
+
+def cached_page(url):
+    """The cleaned text the scraper kept for a page, from its 7-day cache; None when not cached."""
+    page = scraper.cached(url)
+    if not page:
+        return None
+    return {"url": page.get("url", url), "method": page.get("method"), "text": page.get("text", ""),
+            "words": len(page.get("text", "").split())}
 
 
 def scheduler(stop_event):

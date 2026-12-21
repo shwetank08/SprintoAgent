@@ -1,0 +1,203 @@
+import { Info, Loader2 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { PageHeader, Pill, Section } from '../components/ui';
+import { useSettings } from '../lib/api';
+import type { Settings as SettingsData } from '../lib/types';
+
+const TABS = [
+  { id: 'rubrics', label: 'Rubrics' },
+  { id: 'ladder', label: 'Decision-Maker Ladder' },
+  { id: 'guardrails', label: 'Scraping Guardrails' },
+  { id: 'integrations', label: 'Integrations' },
+  { id: 'schedule', label: 'Schedule' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
+
+export function Settings() {
+  const { data, error } = useSettings();
+  const [params, setParams] = useSearchParams();
+  const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'rubrics') as TabId;
+
+  return (
+    <>
+      <PageHeader title="Settings" description="The rules the agent runs with, read from the server." />
+      <div className="border-b border-line px-5 lg:px-8">
+        <div role="tablist" aria-label="Settings sections" className="-mb-px flex gap-4 overflow-x-auto">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls={`panel-${t.id}`}
+              onClick={() => setParams({ tab: t.id }, { replace: true })}
+              className={`interactive h-10 shrink-0 border-b-2 text-[13px] ${tab === t.id ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-4 px-5 py-5 lg:px-8">
+        <p className="flex items-center gap-2 text-[12px] text-faint">
+          <Info className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+          Read-only: these values come from <code className="num text-muted">discovery.py</code> and <code className="num text-muted">scraper.py</code>. Change them there and restart
+          the server.
+        </p>
+        {error && <p className="text-[13px] text-rose-300">{error}</p>}
+        {!data ? (
+          !error && (
+            <p className="flex items-center gap-2 text-muted">
+              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" /> Loading…
+            </p>
+          )
+        ) : tab === 'rubrics' ? (
+          <Rubrics s={data} />
+        ) : tab === 'ladder' ? (
+          <Ladder s={data} />
+        ) : tab === 'guardrails' ? (
+          <Guardrails s={data} />
+        ) : tab === 'integrations' ? (
+          <Integrations s={data} />
+        ) : (
+          <Section title="Daily Schedule">
+            <KeyValues
+              rows={[
+                ['Schedule', data.schedule],
+                ['How to enable', 'Set DISCOVERY_MODE=live in .env: one funding-news run each weekday at 08:00'],
+                ['Credits', 'Each run uses Gemini, Hunter and Firecrawl free-tier quota'],
+              ]}
+            />
+          </Section>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Rubrics({ s }: { s: SettingsData }) {
+  return (
+    <>
+      <Section title="Stage Rules">
+        <KeyValues
+          rows={[
+            ['Eligible', s.stages.allowed.map((x) => 'Series ' + x).join(', ')],
+            ['Dropped', 'Seed, Series D or later, public companies (when a source quotes it)'],
+            ['Unconfirmed stage', s.stages.unknown],
+            ['Already SOC 2 / ISO 27001 certified', 'Dropped before scoring'],
+            ['Not B2B SaaS', 'Dropped'],
+          ]}
+        />
+      </Section>
+      <Section
+        title="ICP Scoring · 100 points"
+        aside={
+          <span className="num">
+            {s.thresholds.qualified}+ qualified · {s.thresholds.review}+ review
+          </span>
+        }
+      >
+        <ul className="divide-y divide-line">
+          {s.signals.map((sig) => (
+            <li key={sig.name} className="px-4 py-3">
+              <div className="flex items-center gap-2">
+                <span className="font-medium text-ink">{sig.name}</span>
+                {sig.computed && <Pill tone="indigo">Computed by code</Pill>}
+                <span className="num ml-auto text-muted">{sig.max} pts</span>
+              </div>
+              <ul className="mt-2 space-y-1">
+                {sig.tiers.map((t) => (
+                  <li key={t.points} className="flex gap-3 text-[12px]">
+                    <span className="num w-6 shrink-0 text-right text-ink">{t.points}</span>
+                    <span className="text-muted">{t.rule}</span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+        <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">Every point needs a quote found word for word in a source; ungrounded points are set to 0.</p>
+      </Section>
+    </>
+  );
+}
+
+function Ladder({ s }: { s: SettingsData }) {
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      {[
+        { title: `${s.small_company}+ people`, list: s.ladder },
+        { title: `Under ${s.small_company} people`, list: s.ladder_small },
+      ].map(({ title, list }) => (
+        <Section key={title} title={title} aside="Priority order">
+          <ol className="divide-y divide-line">
+            {list.map((role, i) => (
+              <li key={role} className="flex items-center gap-3 px-4 py-2 text-[13px] capitalize">
+                <span className="num w-6 text-[12px] text-faint">#{i + 1}</span>
+                <span className="text-ink">{role}</span>
+              </li>
+            ))}
+          </ol>
+        </Section>
+      ))}
+    </div>
+  );
+}
+
+function Guardrails({ s }: { s: SettingsData }) {
+  return (
+    <Section title="Scraping Guardrails">
+      <KeyValues
+        rows={[
+          ['Max pages per company', `${s.scraper.max_pages} (homepage included)`],
+          ['Firecrawl fallback', `Only for pages under ${s.scraper.thin_words} words after a direct fetch`],
+          ['Text kept per page', `${s.scraper.page_chars.toLocaleString()} characters`],
+          ['Cache', `${s.scraper.cache_days} days`],
+          ['robots.txt', 'Respected'],
+          ['Bot protection (401 / 403 / 429)', 'Left alone, never bypassed'],
+          ['Internal addresses', 'Refused, including on redirects'],
+          ['Monday list limit', `${s.list_limit} websites per run`],
+          ['User agent', s.scraper.user_agent],
+        ]}
+      />
+    </Section>
+  );
+}
+
+function Integrations({ s }: { s: SettingsData }) {
+  const rows: [string, boolean, string][] = [
+    ['Gemini', s.providers.gemini, `Model ${s.model} · scoring and stage checks`],
+    ['Hunter.io', s.providers.hunter, 'Contact lookup for confirmed Series A–C fits only'],
+    ['Firecrawl', s.providers.firecrawl, 'Renders JavaScript pages'],
+    ['Gmail (OAuth)', s.providers.gmail, 'Not built yet: approvals go to the test outbox'],
+    ['Google Calendar', s.providers.calendar, 'Not built yet: needed for booking'],
+  ];
+  return (
+    <Section title="Integrations">
+      <ul className="divide-y divide-line">
+        {rows.map(([name, on, note]) => (
+          <li key={name} className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <span className="w-36 font-medium text-ink">{name}</span>
+            <Pill tone={on ? 'emerald' : 'zinc'}>{on ? 'Key set' : name.startsWith('G') && !name.startsWith('Gemini') ? 'Not connected' : 'No key'}</Pill>
+            <span className="text-[12px] text-faint">{note}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">Keys live in the git-ignored .env file and are read when the server starts.</p>
+    </Section>
+  );
+}
+
+function KeyValues({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="divide-y divide-line">
+      {rows.map(([k, v]) => (
+        <div key={k} className="grid gap-1 px-4 py-2.5 sm:grid-cols-[260px_1fr]">
+          <dt className="text-[13px] text-muted">{k}</dt>
+          <dd className="text-[13px] text-ink">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

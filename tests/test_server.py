@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import discovery
+import server
 from server import Handler
 
 
@@ -25,6 +26,13 @@ class ServerTests(unittest.TestCase):
         self.path = patch.object(discovery, "DB_PATH", Path(self.temp.name) / "test.sqlite3")
         self.path.start()
         discovery.init_db()
+        # A stand-in for the React build, so these tests don't need npm.
+        self.dist = Path(self.temp.name) / "dist"
+        (self.dist / "assets").mkdir(parents=True)
+        (self.dist / "index.html").write_text("<div id=root></div><!-- Sprinto app -->", encoding="utf-8")
+        (self.dist / "assets" / "app-1a2b.js").write_text("console.log('Sprinto app');" * 20, encoding="utf-8")
+        self.dist_patch = patch.object(server, "DIST", self.dist)
+        self.dist_patch.start()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -33,6 +41,7 @@ class ServerTests(unittest.TestCase):
         self.server.shutdown()
         self.thread.join()
         self.server.server_close()
+        self.dist_patch.stop()
         self.path.stop()
         self.temp.cleanup()
 
@@ -49,26 +58,56 @@ class ServerTests(unittest.TestCase):
     def test_static_files_are_gzipped_and_revalidated(self):
         conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
         try:
-            conn.request("GET", "/app.js", headers={"Accept-Encoding": "gzip"})
+            conn.request("GET", "/assets/app-1a2b.js", headers={"Accept-Encoding": "gzip"})
             response = conn.getresponse()
             body = response.read()
             self.assertEqual(response.getheader("Content-Encoding"), "gzip")
-            self.assertIn(b"function render", gzip.decompress(body))
+            self.assertIn(b"Sprinto app", gzip.decompress(body))
+            self.assertIn("immutable", response.getheader("Cache-Control"))     # hashed build assets
             etag = response.getheader("ETag")
-            conn.request("GET", "/app.js", headers={"If-None-Match": etag})
+            conn.request("GET", "/assets/app-1a2b.js", headers={"If-None-Match": etag})
             response = conn.getresponse()
             response.read()
             self.assertEqual(response.status, 304)
         finally:
             conn.close()
 
+    def test_client_routes_get_the_app_and_paths_stay_inside_dist(self):
+        for path in ("/", "/review", "/prospects/12", "/learning?pair=3"):
+            status, page = self.request("GET", path)
+            self.assertEqual(status, 200, path)
+            self.assertIn(b"Sprinto app", page)
+        for path in ("/assets/missing.js", "/../discovery.py", "/assets/..%2f..%2fdiscovery.py", "/api/nothing"):
+            status, page = self.request("GET", path)
+            self.assertEqual(status, 404, path)
+            self.assertNotIn(b"import", page)
+
+    def test_missing_build_explains_how_to_build(self):
+        with patch.object(server, "DIST", Path(self.temp.name) / "not-built"):
+            status, page = self.request("GET", "/review")
+        self.assertEqual(status, 503)
+        self.assertIn(b"npm --prefix web run build", page)
+
+    def test_leads_settings_and_cached_page_api(self):
+        status, body = self.request("GET", "/api/settings")
+        settings = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(sum(s["max"] for s in settings["signals"]), 100)
+        self.assertFalse(settings["providers"]["gmail"])                 # not built: never claimed
+        status, body = self.request("GET", "/api/leads")
+        self.assertEqual((status, json.loads(body)), (200, {"leads": []}))
+        status, _ = self.request("GET", "/api/page?url=file:///etc/passwd")
+        self.assertEqual(status, 404)                                     # only cached http(s) pages
+        page = {"url": "https://acme.com/trust", "method": "plain", "text": "We are SOC 2 certified."}
+        with patch.object(discovery.scraper, "cached", return_value=page):
+            status, body = self.request("GET", "/api/page?url=https%3A%2F%2Facme.com%2Ftrust")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["words"], 5)
+
     def test_dashboard_and_discovery_api(self):
         status, page = self.request("GET", "/")
         self.assertEqual(status, 200)
-        self.assertIn(b"Lead Discovery", page)
-        for path in ("/motion.js", "/vendor/gsap.min.js"):
-            status, _ = self.request("GET", path)
-            self.assertEqual(status, 200, path)              # animation scripts are served locally
+        self.assertIn(b"Sprinto app", page)
         status, body = self.request("POST", "/api/discovery/run", json.dumps({"mode": "demo"}))
         self.assertEqual(status, 400)                       # demo mode no longer exists
         status, body = self.request("POST", "/api/discovery/run", json.dumps({}))
@@ -88,6 +127,9 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(snap["runs"][0]["status"], "completed")
         self.assertEqual([l["name"] for l in snap["leads"]], ["Acme"])
+        status, body = self.request("GET", "/api/leads")
+        leads = json.loads(body)["leads"]
+        self.assertEqual([(l["name"], l["run_id"]) for l in leads], [("Acme", run_id)])
 
     def test_list_run_rejects_bad_websites(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}):
