@@ -18,6 +18,7 @@
   let ringPos = { ...target };
   let frame = 0;
   let lit = [];
+  let pending = null; // latest pointer event, handled once per animation frame
 
   const enabled = () => fine.matches && !reduced.matches;
   const sync = () => root.classList.toggle('fx-on', enabled());
@@ -26,6 +27,7 @@
   reduced.addEventListener('change', sync);
 
   function tick() {
+    if (pending) { light(pending); pending = null; }
     glowPos.x += (target.x - glowPos.x) * 0.1;
     glowPos.y += (target.y - glowPos.y) * 0.1;
     ringPos.x += (target.x - ringPos.x) * 0.28;
@@ -45,8 +47,7 @@
     for (const name of ['--tilt-x', '--tilt-y', '--mx', '--my']) el.style.removeProperty(name);
   }
 
-  function illuminate(el, e) {
-    const r = el.getBoundingClientRect();
+  function illuminate(el, e, r) {
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
     el.style.setProperty('--x', x + 'px');
@@ -62,19 +63,23 @@
     }
   }
 
+  function light(e) {
+    const now = [];
+    for (let el = e.target.closest?.(SURFACES); el; el = el.parentElement?.closest(SURFACES)) now.push(el);
+    for (const el of lit) if (!now.includes(el)) reset(el);
+    // Measure every element first, then write styles, so the browser lays out once.
+    const boxes = now.map(el => el.getBoundingClientRect());
+    now.forEach((el, i) => illuminate(el, e, boxes[i]));
+    lit = now;
+    ring.classList.toggle('is-hover', Boolean(e.target.closest?.(INTERACTIVE)));
+  }
+
   document.addEventListener('pointermove', e => {
     if (!enabled() || e.pointerType !== 'mouse') return;
     root.classList.add('fx-pointer');
     target = { x: e.clientX, y: e.clientY };
+    pending = e;
     if (!frame) frame = requestAnimationFrame(tick);
-
-    const now = [];
-    for (let el = e.target.closest?.(SURFACES); el; el = el.parentElement?.closest(SURFACES)) now.push(el);
-    for (const el of lit) if (!now.includes(el)) reset(el);
-    for (const el of now) illuminate(el, e);
-    lit = now;
-
-    ring.classList.toggle('is-hover', Boolean(e.target.closest?.(INTERACTIVE)));
   }, { passive: true });
 
   document.addEventListener('pointerdown', () => ring.classList.add('is-down'));

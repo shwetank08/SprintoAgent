@@ -1,5 +1,6 @@
 """Run the local dashboard, discovery API, and weekday scheduler."""
 import argparse
+import gzip
 import json
 import threading
 import webbrowser
@@ -9,12 +10,51 @@ from urllib.parse import parse_qs, urlsplit
 import discovery
 
 
+_static_cache = {}
+
+
+def static_file(name):
+    """Return (etag, bytes, gzipped bytes), re-reading only when the file changes."""
+    path = discovery.ROOT / name
+    stat = path.stat()
+    key = (stat.st_mtime_ns, stat.st_size)
+    cached = _static_cache.get(name)
+    if not cached or cached[0] != key:
+        plain = path.read_bytes()
+        etag = '"%x-%x"' % key
+        cached = (key, etag, plain, gzip.compress(plain, 6))
+        _static_cache[name] = cached
+    return cached[1:]
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_body(self, status, body, content_type):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_static(self, name, kind):
+        """Serve a dashboard file gzipped, revalidated by ETag instead of re-downloaded."""
+        etag, plain, packed = static_file(name)
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            return
+        use_gzip = "gzip" in self.headers.get("Accept-Encoding", "")
+        body = packed if use_gzip else plain
+        self.send_response(200)
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("ETag", etag)
+        self.send_header("Vary", "Accept-Encoding")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
         self.end_headers()
         self.wfile.write(body)
 
@@ -36,8 +76,7 @@ class Handler(BaseHTTPRequestHandler):
                  "/styles.css": ("styles.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
                  "/fx.js": ("fx.js", "text/javascript")}
         if url.path in files:
-            name, kind = files[url.path]
-            self.send_body(200, (discovery.ROOT / name).read_bytes(), kind + "; charset=utf-8")
+            self.send_static(*files[url.path])
         else:
             self.send_json(404, {"error": "Page not found."})
 

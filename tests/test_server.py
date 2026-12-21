@@ -1,3 +1,4 @@
+import gzip
 import http.client
 import json
 import tempfile
@@ -41,6 +42,22 @@ class ServerTests(unittest.TestCase):
             conn.request(method, path, body=body, headers=headers)
             response = conn.getresponse()
             return response.status, response.read()
+        finally:
+            conn.close()
+
+    def test_static_files_are_gzipped_and_revalidated(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        try:
+            conn.request("GET", "/app.js", headers={"Accept-Encoding": "gzip"})
+            response = conn.getresponse()
+            body = response.read()
+            self.assertEqual(response.getheader("Content-Encoding"), "gzip")
+            self.assertIn(b"function render", gzip.decompress(body))
+            etag = response.getheader("ETag")
+            conn.request("GET", "/app.js", headers={"If-None-Match": etag})
+            response = conn.getresponse()
+            response.read()
+            self.assertEqual(response.status, 304)
         finally:
             conn.close()
 

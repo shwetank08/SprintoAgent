@@ -69,12 +69,26 @@ function tag(s){return `<span class="tag ${tagClass[s]||''}">${labels[s]||esc(s)
 function companyCell(c){const col=colors[(c.id-1)%colors.length];return `<div class="company"><span class="company-icon" style="background:${col[0]};color:${col[1]}">${esc(c.name.slice(0,2).toUpperCase())}</span><div><b>${esc(c.name)}</b><small>${esc(c.segment)} · Series ${esc(c.stage)}</small></div></div>`}
 function scoreCell(c){return `<span class="score">${total(c)}</span><span class="muted">/100</span><span class="score-track"><i style="width:${total(c)}%"></i></span>`}
 function count(s){return state.companies.filter(c=>c.status===s).length}
-function disagreement(log){return log.decision==='approved'?0:log.decision==='rejected'?100:changePercent(log.original,log.final)}
+// Edit distance is O(n·m), so each log's score is computed once and stored on the log.
+function disagreement(log){
+  if(log.decision==='approved')return 0;
+  if(log.decision==='rejected')return 100;
+  if(typeof log.score!=='number')log.score=changePercent(log.original,log.final);
+  return log.score;
+}
 function changePercent(a,b){
   if(a===b)return 0;
-  let prev=Array.from({length:b.length+1},(_,i)=>i);
-  for(let i=1;i<=a.length;i++){let row=[i];for(let j=1;j<=b.length;j++)row[j]=Math.min(row[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=row}
-  return Math.round(100*prev[b.length]/Math.max(a.length,b.length,1));
+  let start=0,endA=a.length,endB=b.length;
+  while(start<endA&&start<endB&&a[start]===b[start])start++;
+  while(endA>start&&endB>start&&a[endA-1]===b[endB-1]){endA--;endB--}
+  const x=a.slice(start,endA),y=b.slice(start,endB);
+  let prev=new Uint32Array(y.length+1).map((_,i)=>i),row=new Uint32Array(y.length+1);
+  for(let i=1;i<=x.length;i++){
+    row[0]=i;
+    for(let j=1;j<=y.length;j++)row[j]=Math.min(row[j-1]+1,prev[j]+1,prev[j-1]+(x[i-1]===y[j-1]?0:1));
+    [prev,row]=[row,prev];
+  }
+  return Math.round(100*prev[y.length]/Math.max(a.length,b.length,1));
 }
 function avg(){return state.logs.length?Math.round(state.logs.reduce((s,l)=>s+disagreement(l),0)/state.logs.length):0}
 function weeklyScores(){
@@ -301,12 +315,13 @@ function openCompany(id){
   dialog.showModal();
 }
 function openReview(c){
+  const related=relatedCorrections(c,state.logs);
   dialog.innerHTML=`<div class="dialog-inner"><div class="dialog-header"><div><div class="eyebrow">Human Review</div><h2 id="dialog-title">${esc(c.name)}</h2></div><button class="close" data-close aria-label="Close">×</button></div>
   <div id="dialog-error" class="form-error" role="alert" hidden></div>
   <div class="actions">${tag('pending')}<span class="tag blue">Fit ${total(c)}/100</span></div>
   <div class="detail-box"><span class="label">Recipient</span><b>${esc(c.contact)} · ${esc(c.role)}</b><small>${esc(c.email)}</small></div>
   <div class="detail-box"><span class="label">Evidence for the opening</span><p>${esc(c.evidence)}</p><small>${esc(c.source)}</small></div>
-  ${relatedCorrections(c,state.logs).length?`<details class="record"><summary>Related past corrections</summary>${relatedCorrections(c,state.logs).map(l=>`<div class="detail-box"><b>${esc(l.company)}</b><p>${esc(l.reason)}</p><small>${esc(l.evidence)}</small></div>`).join('')}</details>`:''}
+  ${related.length?`<details class="record"><summary>Related past corrections</summary>${related.map(l=>`<div class="detail-box"><b>${esc(l.company)}</b><p>${esc(l.reason)}</p><small>${esc(l.evidence)}</small></div>`).join('')}</details>`:''}
   <div class="form-row"><label class="label" for="draft">Draft · Edit Before Approval</label><textarea id="draft" name="draft" autocomplete="off" class="field">${esc(c.draft)}</textarea></div>
   <div class="form-row"><label class="label" for="reason">Reason for Edit or Rejection</label><input class="field" id="reason" name="reason" autocomplete="off" placeholder="Make the opening more specific…"></div>
   <p class="muted" style="font-size:12px">Approval delivers only to the local test inbox.</p>
@@ -323,6 +338,7 @@ function decide(kind){
   if(kind==='edited'&&text===c.draft.trim())kind='approved';
   if(kind!=='approved'&&!reason){formError('Add a reason for the correction record.','reason');return}
   state.logs.push({id:Date.now(),company:c.name,segment:c.segment,stage:c.stage,role:c.role,evidence:c.evidence,decision:kind,original:c.draft,final:kind==='rejected'?'':text,reason:reason||'Approved as written.',date:new Date().toISOString()});
+  disagreement(state.logs[state.logs.length-1]);
   c.status=kind==='rejected'?'rejected':'sent';
   c.sentText=kind==='rejected'?'':text;
   save();dirty=false;dialog.close();render();notify(kind==='rejected'?'Rejection recorded.':'Approved and added to test inbox.');
@@ -419,5 +435,6 @@ if(window.location){
 }
 if(window.location)readUrl();else render();
 if(window.location&&window.location.protocol!=='file:'){
-  setInterval(()=>{if(view==='discovery'&&!discoveryState.busy)loadDiscovery(discoveryState.selected)},60000);
+  // Background refresh only while the Discovery page is visible on screen.
+  setInterval(()=>{if(view==='discovery'&&!discoveryState.busy&&!document.hidden)loadDiscovery(discoveryState.selected)},60000);
 }
