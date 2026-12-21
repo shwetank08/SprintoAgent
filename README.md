@@ -85,6 +85,10 @@ Discovery runs and lead snapshots are stored in `data/growth.sqlite3`. Select a 
 
 Sending is not connected yet: approved drafts go to the local **Test Inbox**, not to real recipients. This project does not send email or update a CRM or calendar.
 
+## Motion
+
+`motion.js` uses [GSAP](https://gsap.com) 3.15.1, served locally from `vendor/gsap.min.js` (no CDN; GSAP's standard no-charge license). It animates page entrances, counters, score bars, dialogs, the toast, newly arrived discovery rows, a progress bar while a run is going, and the springy cursor glow and button release. `fx.js` keeps the cursor lighting and card tilt. Nothing moves when the system asks for reduced motion, and if GSAP fails to load the simpler CSS animations in `styles.css` are used instead.
+
 ## Checks
 
 ```powershell

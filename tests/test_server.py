@@ -66,6 +66,9 @@ class ServerTests(unittest.TestCase):
         status, page = self.request("GET", "/")
         self.assertEqual(status, 200)
         self.assertIn(b"Lead Discovery", page)
+        for path in ("/motion.js", "/vendor/gsap.min.js"):
+            status, _ = self.request("GET", path)
+            self.assertEqual(status, 200, path)              # animation scripts are served locally
         status, body = self.request("POST", "/api/discovery/run", json.dumps({"mode": "demo"}))
         self.assertEqual(status, 400)                       # demo mode no longer exists
         status, body = self.request("POST", "/api/discovery/run", json.dumps({}))

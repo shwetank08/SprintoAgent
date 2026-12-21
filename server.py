@@ -74,7 +74,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         files = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
                  "/styles.css": ("styles.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
-                 "/fx.js": ("fx.js", "text/javascript")}
+                 "/fx.js": ("fx.js", "text/javascript"), "/motion.js": ("motion.js", "text/javascript"),
+                 "/vendor/gsap.min.js": ("vendor/gsap.min.js", "text/javascript")}
         if url.path in files:
             self.send_static(*files[url.path])
         else:

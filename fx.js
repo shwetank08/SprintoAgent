@@ -19,6 +19,7 @@
   let frame = 0;
   let lit = [];
   let pending = null; // latest pointer event, handled once per animation frame
+  let springy = false; // motion.js (GSAP) moves the glow and ring when it is active
 
   const enabled = () => fine.matches && !reduced.matches;
   const sync = () => root.classList.toggle('fx-on', enabled());
@@ -32,10 +33,12 @@
     glowPos.y += (target.y - glowPos.y) * 0.1;
     ringPos.x += (target.x - ringPos.x) * 0.28;
     ringPos.y += (target.y - ringPos.y) * 0.28;
-    glow.style.setProperty('--gx', glowPos.x + 'px');
-    glow.style.setProperty('--gy', glowPos.y + 'px');
-    ring.style.setProperty('--rx', ringPos.x + 'px');
-    ring.style.setProperty('--ry', ringPos.y + 'px');
+    if (!springy) {
+      glow.style.setProperty('--gx', glowPos.x + 'px');
+      glow.style.setProperty('--gy', glowPos.y + 'px');
+      ring.style.setProperty('--rx', ringPos.x + 'px');
+      ring.style.setProperty('--ry', ringPos.y + 'px');
+    }
     aurora.style.setProperty('--px', ((glowPos.x / innerWidth) - 0.5) * -60);
     aurora.style.setProperty('--py', ((glowPos.y / innerHeight) - 0.5) * -60);
     const moving = Math.abs(target.x - glowPos.x) + Math.abs(target.y - glowPos.y) > 0.4;
@@ -44,7 +47,11 @@
 
   function reset(el) {
     el.classList.remove('is-lit');
-    for (const name of ['--tilt-x', '--tilt-y', '--mx', '--my']) el.style.removeProperty(name);
+    // With GSAP, a primary button springs back instead of snapping (motion.js).
+    const released = el.classList.contains('primary') && window.motionRelease?.(el);
+    for (const name of released ? ['--tilt-x', '--tilt-y'] : ['--tilt-x', '--tilt-y', '--mx', '--my']) {
+      el.style.removeProperty(name);
+    }
   }
 
   function illuminate(el, e, r) {
@@ -58,6 +65,7 @@
       el.style.setProperty('--tilt-y', ((x / r.width) - 0.5) * 9 + 'deg');
     }
     if (el.classList.contains('primary') && !el.disabled) {
+      window.gsap?.killTweensOf(el);          // stop a spring-back if the pointer returns
       el.style.setProperty('--mx', (x - r.width / 2) * 0.18 + 'px');
       el.style.setProperty('--my', (y - r.height / 2) * 0.3 + 'px');
     }
@@ -78,6 +86,7 @@
     if (!enabled() || e.pointerType !== 'mouse') return;
     root.classList.add('fx-pointer');
     target = { x: e.clientX, y: e.clientY };
+    springy = Boolean(window.motionCursor?.(e));
     pending = e;
     if (!frame) frame = requestAnimationFrame(tick);
   }, { passive: true });
@@ -92,7 +101,7 @@
 
   // Count metric numbers up when a page is entered.
   function countUp() {
-    if (reduced.matches || !content.classList.contains('enter')) return;
+    if (reduced.matches || root.classList.contains('gsap') || !content.classList.contains('enter')) return;
     content.querySelectorAll('.metric-value, .donut strong').forEach(el => {
       const match = el.textContent.match(/^(\d+)(\D*)$/);
       if (!match || el.dataset.counted) return;
