@@ -18,7 +18,7 @@ If the browser does not open automatically, copy the URL printed in the command 
 
 ## Live discovery
 
-Copy `.env.example` to `.env` and enter your own `GEMINI_API_KEY` and `HUNTER_API_KEY`. Keep the file local. The service reads it on startup. You can also set these variables in the process environment. `GEMINI_MODEL` is configurable.
+Copy `.env.example` to `.env` and enter your own `GEMINI_API_KEY` and `HUNTER_API_KEY`. Keep the file local. The service reads it on startup. You can also set these variables in the process environment. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`, the smallest and fastest Gemini model, which keeps test runs inside the free tier. Up to four companies are researched and scored at once, with Gemini calls spaced about 4.5 seconds apart to stay under the free per-minute limit.
 
 Choose **Run Live Discovery** to start a run. Provider calls may use credits. Gemini is required for live extraction and scoring. Hunter is optional, though leads without a resolved contact remain in **Needs Contact**.
 

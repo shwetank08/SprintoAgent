@@ -76,6 +76,54 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(leads[0]["status"], "qualified")
         self.assertEqual(len(leads[0]["signal_evidence"]), 6)
 
+    def test_gemini_defaults_to_flash_lite_and_retries_once_on_rate_limit(self):
+        import json
+        import urllib.error
+        reply = json.dumps({"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]}).encode()
+        calls = []
+
+        def fake_request(url, headers=None, body=None, **kwargs):
+            calls.append(url)
+            if len(calls) == 1:
+                raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+            return reply
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d, "request_bytes", side_effect=fake_request), \
+             patch.object(d, "GEMINI_GAP", 0), patch.object(d, "GEMINI_RETRY", 0):
+            os.environ.pop("GEMINI_MODEL", None)
+            self.assertEqual(d.gemini("hi", {}), {"ok": True})
+        self.assertEqual(len(calls), 2)
+        self.assertIn("gemini-3.5-flash-lite", calls[0])
+
+    def test_gemini_calls_are_spaced(self):
+        with patch.object(d, "GEMINI_GAP", 0.05):
+            d._gemini_next[0] = 0.0
+            start = time.monotonic()
+            for _ in range(3):
+                d.gemini_pace()
+            self.assertGreaterEqual(time.monotonic() - start, 0.1)
+
+    def test_companies_are_scored_in_parallel_and_keep_order(self):
+        docs = [{"label": "Test", "url": "https://example.com/news", "text": "Acme raised a Series B. Beta raised a Series A."}]
+        candidate = {"companies": [
+            {"name": "Acme", "stage": "B", "source_index": 0, "quote": "Acme raised a Series B"},
+            {"name": "Beta", "stage": "A", "source_index": 0, "quote": "Beta raised a Series A"}]}
+
+        def slow_eval(name, stage, news, domain, warnings):
+            time.sleep(0.2)
+            return {"name": name}
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d, "read_feed", return_value=docs), \
+             patch.object(d, "gemini", return_value=candidate), \
+             patch.object(d, "find_domain", side_effect=["acme.com", "beta.com"]), \
+             patch.object(d, "evaluate_company", side_effect=slow_eval):
+            start = time.monotonic()
+            leads = d.live_pipeline([])
+        self.assertLess(time.monotonic() - start, 0.35)
+        self.assertEqual([lead["name"] for lead in leads], ["Acme", "Beta"])
+
     def test_certified_company_stops_before_scoring(self):
         docs = [{"label": "Test", "url": "https://example.com/news",
                  "text": "Acme raised a Series B round for its enterprise SaaS platform."}]
