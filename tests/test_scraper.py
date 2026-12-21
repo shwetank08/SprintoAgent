@@ -83,6 +83,38 @@ class ScraperTests(unittest.TestCase):
         self.assertTrue(again["cached"])                      # no second Firecrawl credit
         self.assertEqual(web.calls.count(s.FIRECRAWL_URL), 1)
 
+    def test_short_real_page_is_kept_and_its_certification_found(self):
+        # Review finding: a 13-word trust page was emptied after Firecrawl, hiding a certification.
+        short = "Acme is SOC 2 Type II certified and ISO 27001 certified. Request our report."
+        rendered = {"success": True, "data": {"markdown": short, "links": [], "metadata": {"statusCode": 200}}}
+        web = FakeWeb({"https://acme.com/trust": page(short)}, firecrawl=rendered)
+        with patch.object(s, "http_get", web):
+            result = s.fetch_page("https://acme.com/trust")
+        self.assertEqual(result["text"], short)
+        self.assertNotEqual(result["method"], "empty")
+        self.assertIn("SOC 2 Type II certified", s.certification(result["text"]))
+
+    def test_certification_ignores_buttons_in_other_sentences(self):
+        self.assertTrue(s.certification("Get started today. Acme is SOC 2 Type II certified."))
+        self.assertTrue(s.certification("We are SOC 2 certified. Get a demo"))
+        self.assertIsNone(s.certification("We are working toward SOC 2 certification."))
+        self.assertIsNone(s.certification("Sprinto helps you become SOC 2 compliant in weeks."))
+
+    def test_internal_addresses_are_refused(self):
+        for url in ("http://localhost/", "http://127.0.0.1/admin", "http://192.168.1.1/", "http://169.254.169.254/"):
+            with self.assertRaises(ValueError):
+                s.check_public(url)
+
+    def test_rate_limited_page_is_not_cached(self):
+        def limited(url, headers=None, limit=0, timeout=0, body=None):
+            if url.endswith("/robots.txt"):
+                return url, "utf-8", b""
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+        with patch.object(s, "http_get", limited):
+            first = s.fetch_page("https://acme.com/pricing")
+        self.assertEqual(first["method"], "blocked")
+        self.assertIsNone(s.cached("https://acme.com/pricing"))     # tried again next run
+
     def test_missing_page_does_not_spend_firecrawl(self):
         web = FakeWeb({})
         with patch.object(s, "http_get", web):

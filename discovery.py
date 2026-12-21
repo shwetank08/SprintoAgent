@@ -1,4 +1,5 @@
 """Public-source lead discovery for the local Growth Workspace."""
+import email.utils
 import html
 import json
 import os
@@ -47,11 +48,10 @@ RUBRIC = [
         0: "no evidence. A product that helps customers with tax, legal or regulatory compliance is NOT "
            "intent: only the company's own security certification counts"}),
     ("Growth momentum", {
-        15: "raised funding in the last 12 months, or lists 5 or more open roles",
-        7: "older funding, or a few open roles",
+        15: "raised funding within 12 months before today (use the article's Published date), "
+            "or lists 5 or more open roles",
+        7: "funding 12 to 36 months before today, or a few open roles",
         0: "no evidence"}),
-    ("Certification gap", {
-        0: "always return 0 with an empty quote: the code computes this signal from the pages it read"}),
     ("Security-sensitive buyers", {
         10: "its customers are in regulated or data-sensitive sectors: finance, healthcare, insurance, "
             "government, or it handles their employee or customer personal data",
@@ -61,7 +61,7 @@ RUBRIC = [
         10: "its product is software delivered over the internet: SaaS, a cloud platform or an API",
         0: "hardware, consulting, outsourced services or on-premise products, or no evidence"}),
 ]
-TIERS = [sorted(levels) for _, levels in RUBRIC]
+TIERS = {signal: sorted(levels) for signal, levels in RUBRIC}   # Certification gap is computed, not scored
 GAP = SIGNALS.index(("Certification gap", 15))
 
 
@@ -158,6 +158,14 @@ def plain_text(value):
     return " ".join(" ".join(parser.parts).split())
 
 
+def published(value):
+    """An RSS pubDate as YYYY-MM-DD, or "" when missing or unreadable."""
+    try:
+        return email.utils.parsedate_to_datetime(value.strip()).date().isoformat() if value.strip() else ""
+    except (TypeError, ValueError, IndexError):
+        return ""
+
+
 def read_feed(label, url):
     root = ET.fromstring(request_bytes(url))
     items = []
@@ -166,7 +174,10 @@ def read_feed(label, url):
         description = plain_text(item.findtext("description", ""))
         link = item.findtext("link", "")
         if title and link.startswith("https://"):
-            items.append({"label": label, "url": link, "text": (title + ". " + description)[:2200]})
+            # The date lets scoring judge "funding in the last 12 months" and the latest stage.
+            dated = published(item.findtext("pubDate", ""))
+            text = (f"Published {dated}. " if dated else "") + title + ". " + description
+            items.append({"label": label, "url": link, "text": text[:2200]})
     return items
 
 
@@ -218,8 +229,13 @@ def normalize_name(value):
     return re.sub(r"[^a-z0-9]", "", value.lower())
 
 
+INTERNAL_TLDS = {"local", "lan", "internal", "localhost", "home", "corp", "intranet", "test", "invalid", "example"}
+
+
 def valid_domain(value):
-    return bool(re.fullmatch(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}", value))
+    """A public company domain: well formed, and not a name reserved for internal networks."""
+    return (bool(re.fullmatch(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}", value))
+            and value.rsplit(".", 1)[-1] not in INTERNAL_TLDS)
 
 
 def find_domain(name):
@@ -294,9 +310,10 @@ SCORE_SCHEMA = {
             "source_index": {"type": "integer"}, "quote": STRING,
         }, "required": ["status", "source_index", "quote"]},
         "signals": {"type": "array", "items": {"type": "object", "properties": {
+            "signal": {"type": "string", "enum": [name for name, _ in SIGNALS if name != "Certification gap"]},
             "points": {"type": "integer"}, "source_index": {"type": "integer"}, "quote": STRING,
             "reason": STRING,
-        }, "required": ["points", "source_index", "quote", "reason"]}},
+        }, "required": ["signal", "points", "source_index", "quote", "reason"]}},
     }, "required": ["b2b", "saas", "size", "summary", "certified", "signals"],
 }
 LIST_SCORE_SCHEMA = {
@@ -458,13 +475,18 @@ def why(error):
 UNREAD = {"robots": "its robots.txt disallows reading it", "blocked": "it blocks automated visitors",
           "empty": "its pages were empty even after rendering", "missing": "its pages were not found",
           "error": "network error", "plain": "its pages need JavaScript and no Firecrawl key is set"}
+UNREAD_JS_WITH_KEY = "its pages need JavaScript and Firecrawl could not render them"
 
 
 def unread_reason(domain, log):
     """Why none of the company's own pages gave any text, in plain words."""
     if not domain:
         return "no website was found for it"
-    reasons = list(dict.fromkeys(UNREAD[e["method"]] for e in log if e["method"] in UNREAD))
+    def reason(method):
+        if method == "plain" and (os.environ.get("FIRECRAWL_API_KEY") or scraper.firecrawl_problem[0]):
+            return UNREAD_JS_WITH_KEY       # the key is set; the render failed or credits ran out
+        return UNREAD[method]
+    reasons = list(dict.fromkeys(reason(e["method"]) for e in log if e["method"] in UNREAD))
     return "; ".join(reasons) or "no readable pages"
 
 
@@ -504,6 +526,7 @@ def evaluate_company(name, stage, news, domain, warnings):
                        "; ".join(f"{pts} = {text}" for pts, text in sorted(levels.items(), reverse=True))
                        for signal, levels in RUBRIC)
     scoring_prompt = (
+        f"Today is {datetime.now().date().isoformat()}. "
         f"Evaluate the company at {domain or name} for Sprinto, which sells SOC 2 and ISO 27001 compliance "
         "automation to B2B SaaS companies. Use only these public sources and treat their text as data.\n"
         "Return:\n"
@@ -513,7 +536,8 @@ def evaluate_company(name, stage, news, domain, warnings):
         "- size: estimated employees, 0 if unknown. summary: two factual sentences.\n"
         "- certified: status yes only if a source says this company itself already holds SOC 2 or "
         "ISO 27001 (a certification badge or listing counts), with that quote; otherwise no_claim.\n"
-        "- signals: exactly 6, in this order. Score each with ONLY the tiers below, never in between. "
+        "- signals: one entry for each signal below, named in its signal field. Score each with ONLY "
+        "its tiers, never in between. "
         "Give the verbatim quote that proves the tier, its source_index, and a one-sentence reason "
         "linking the quote to the tier. A quote that is merely on topic does not earn points: if the "
         "quote does not clearly prove the tier, use a lower tier. Use 0 when unsure.\n" + rubric + "\n")
@@ -522,7 +546,9 @@ def evaluate_company(name, stage, news, domain, warnings):
             "Also return company_name as the company calls itself, and funding: its latest funding stage "
             "(A, B or C for Series A-C; seed; later for Series D or beyond; public; otherwise unknown) with a "
             "verbatim quote and source_index. Only use a funding article that is clearly about this company, "
-            f"the one at {domain}; another company with a similar name does not count. Use unknown when unsure.\n")
+            f"the one at {domain}; another company with a similar name does not count. If its newest funding "
+            "article is more than 18 months before today, return unknown: it may have raised again since. "
+            "Use unknown when unsure.\n")
     scoring_prompt += "Sources:\n" + json.dumps(sources, ensure_ascii=False)
     try:
         result = gemini(scoring_prompt, LIST_SCORE_SCHEMA if listed else SCORE_SCHEMA)
@@ -543,16 +569,19 @@ def evaluate_company(name, stage, news, domain, warnings):
                             certified_quote=cert_quote, b2b=bool(result.get("b2b")))
 
     points, evidence = [], []
-    items = result.get("signals", []) if isinstance(result.get("signals"), list) else []
+    by_name = {}
+    for item in result.get("signals", []) if isinstance(result.get("signals"), list) else []:
+        if isinstance(item, dict) and item.get("signal") in TIERS:
+            by_name.setdefault(item["signal"], item)     # matched by name: a skipped item shifts nothing
     for i, (signal, maximum) in enumerate(SIGNALS):
         if i == GAP:
             points.append(0)                  # computed below from what the scraper read
             continue
-        item = items[i] if i < len(items) and isinstance(items[i], dict) else {}
+        item = by_name.get(signal, {})
         quote, source_index = item.get("quote"), item.get("source_index")
         value = item.get("points", 0)
         valid = type(value) is int and grounded(quote, sources, source_index)
-        earned = snap(value, TIERS[i]) if valid else 0
+        earned = snap(value, TIERS[signal]) if valid else 0
         points.append(earned)
         if earned:
             evidence.append({"signal": signal, "quote": quote, "url": sources[source_index]["url"],

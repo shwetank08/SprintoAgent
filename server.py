@@ -91,7 +91,9 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Send a JSON object.")
-            run_id = discovery.start_run(body.get("mode", "live"), domains=body.get("domains"))
+            if body.get("mode") not in ("live", "list"):
+                raise ValueError("Say which run to start: mode live or list.")   # runs spend credits
+            run_id = discovery.start_run(body["mode"], domains=body.get("domains"))
             self.send_json(202, {"run_id": run_id})
         except (ValueError, json.JSONDecodeError) as error:
             self.send_json(400, {"error": str(error)})

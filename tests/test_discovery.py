@@ -82,8 +82,8 @@ class DiscoveryTests(unittest.TestCase):
                                      "quote": "Acme raised a Series B round"}]}
         score = {"b2b": True, "saas": True, "size": 100, "summary": "Enterprise SaaS platform.",
                  "certified": {"status": "no_claim", "source_index": 0, "quote": ""},
-                 "signals": [{"points": maximum, "source_index": 0, "reason": "test",
-                              "quote": "enterprise SaaS platform"} for _, maximum in d.SIGNALS]}
+                 "signals": [{"signal": name, "points": maximum, "source_index": 0, "reason": "test",
+                              "quote": "enterprise SaaS platform"} for name, maximum in d.SIGNALS]}
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
              patch.object(d, "read_feed", return_value=docs), \
              patch.object(d, "gemini", side_effect=[candidate, score]), \
@@ -190,8 +190,8 @@ class DiscoveryTests(unittest.TestCase):
         page = {"label": "Homepage (direct)", "url": "https://acme.com/",
                 "text": "Acme helps enterprise finance teams pass customer security reviews. Acme raised a $20M Series B led by Example Ventures."}
         research = {**NO_RESEARCH, "docs": [page]}
-        signals = [{"points": p, "source_index": 0, "quote": "Acme helps enterprise finance teams",
-                    "reason": "test"} for p in points]
+        signals = [{"signal": name, "points": p, "source_index": 0, "quote": "Acme helps enterprise finance teams",
+                    "reason": "test"} for (name, _), p in zip(d.SIGNALS, points)]
         score = {"b2b": True, "saas": True, "size": 120, "summary": "Finance SaaS.", "signals": signals,
                  "certified": {"status": "no_claim", "source_index": 0, "quote": ""},
                  "company_name": "Acme Finance", "funding": {"stage": stage, "source_index": 0, "quote": quote}}
@@ -254,6 +254,49 @@ class DiscoveryTests(unittest.TestCase):
         lead, _, _ = self.run_list(research, score)
         # 24->10, 25, 14->7, gap computed (homepage only: 7), 9->5, 10
         self.assertEqual(lead["points"], [10, 25, 7, 7, 5, 10])
+
+    def test_signals_are_matched_by_name_not_position(self):
+        # Review finding: 5 items without the gap entry shifted Cloud-native's 10 onto Security buyers.
+        research, score = self.list_score("B", "Acme raised a $20M Series B")
+        quote = "Acme helps enterprise finance teams"
+        score["signals"] = [
+            {"signal": "Cloud-native stack", "points": 10, "source_index": 0, "quote": quote, "reason": "r"},
+            {"signal": "Enterprise buyer pressure", "points": 25, "source_index": 0, "quote": quote, "reason": "r"},
+            {"signal": "Not a real signal", "points": 25, "source_index": 0, "quote": quote, "reason": "r"},
+        ]
+        lead, _, _ = self.run_list(research, score)
+        # Enterprise 25, compliance 0, growth 0, gap 7 (homepage only), security 0, cloud 10
+        self.assertEqual(lead["points"], [25, 0, 0, 7, 0, 10])
+
+    def test_feed_items_carry_their_date(self):
+        rss = b"""<rss><channel>
+          <item><title>Acme raises $20M Series B</title><link>https://news.example/a</link>
+                <pubDate>Mon, 02 Nov 2026 08:00:00 GMT</pubDate><description>Acme funding.</description></item>
+          <item><title>Undated story</title><link>https://news.example/b</link><description>x</description></item>
+        </channel></rss>"""
+        with patch.object(d, "request_bytes", return_value=rss):
+            items = d.read_feed("Funding news", "https://news.example/rss")
+        self.assertTrue(items[0]["text"].startswith("Published 2026-11-02. Acme raises $20M Series B"))
+        self.assertTrue(items[1]["text"].startswith("Undated story"))
+
+    def test_scoring_prompt_states_today(self):
+        research, score = self.list_score("B", "Acme raised a $20M Series B")
+        _, gemini, _ = self.run_list(research, score)
+        prompt = gemini.call_args[0][0]
+        self.assertIn("Today is " + d.datetime.now().date().isoformat(), prompt)
+        self.assertIn("more than 18 months before today, return unknown", prompt)
+
+    def test_internal_names_are_not_websites(self):
+        for name in ("nas.local", "router.lan", "metadata.google.internal", "app.localhost"):
+            with self.assertRaises(ValueError):
+                d.parse_domains([name])
+
+    def test_unread_reason_does_not_blame_a_key_that_is_set(self):
+        log = [{"url": "https://acme.com/", "method": "plain"}]
+        with patch.dict(os.environ, {"FIRECRAWL_API_KEY": "set"}):
+            self.assertEqual(d.unread_reason("acme.com", log), d.UNREAD_JS_WITH_KEY)
+        with patch.dict(os.environ, {"FIRECRAWL_API_KEY": ""}), patch.object(d.scraper, "firecrawl_problem", [None]):
+            self.assertIn("no Firecrawl key is set", d.unread_reason("acme.com", log))
 
     def test_not_saas_is_dropped_without_hunter(self):
         research, score = self.list_score("B", "Acme raised a $20M Series B")

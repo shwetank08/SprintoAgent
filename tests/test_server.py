@@ -68,6 +68,8 @@ class ServerTests(unittest.TestCase):
         self.assertIn(b"Lead Discovery", page)
         status, body = self.request("POST", "/api/discovery/run", json.dumps({"mode": "demo"}))
         self.assertEqual(status, 400)                       # demo mode no longer exists
+        status, body = self.request("POST", "/api/discovery/run", json.dumps({}))
+        self.assertEqual(status, 400)                       # no mode: nothing that spends credits starts
         lead = {"name": "Acme", "domain": "acme.com", "stage": "B", "points": [0] * 6, "score": 0, "status": "dropped"}
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
              patch.object(discovery, "live_pipeline", return_value=[lead]):

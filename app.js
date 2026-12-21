@@ -44,7 +44,7 @@ try {state=JSON.parse(localStorage.getItem(storageKey))||emptyWorkspace()} catch
 let view='overview', filter='all', query='';
 let discoveryState={data:null,error:'',busy:false,selected:null,listText:''};
 function stageText(s){return ['A','B','C'].includes(s)?'Series '+s:s==='seed'?'Seed':s==='later'?'Series D+':s==='public'?'Public':'Stage unknown'}
-function listSize(text){return new Set(String(text||'').toLowerCase().split(/[\s,;]+/).filter(Boolean)).size}
+function listSize(text){return new Set(String(text||'').toLowerCase().split(/[\s,;]+/).filter(Boolean).map(e=>e.replace(/^[a-z][a-z0-9+.-]*:\/\//,'').split(/[\/?#:]/)[0].replace(/^www\./,'').replace(/\.$/,''))).size}
 const runLabel=r=>r.mode==='list'?'Monday list':'Funding news';
 let discoveryTimer;
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{}}

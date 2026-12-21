@@ -48,6 +48,7 @@ assert.doesNotMatch(element('content').innerHTML,/Run Demo/);
 assert.match(element('content').innerHTML,/Monday List/);
 assert.match(element('content').innerHTML,/Research list/);
 assert.equal(run("listSize('acme.com\\nbeta.io, acme.com')"),2);
+assert.equal(run("listSize('https://www.acme.com/pricing\\nacme.com\\nACME.com.')"),1);   // matches the server's cleaning
 assert.equal(run("stageText('B')"),'Series B');
 assert.equal(run("stageText('unknown')"),'Stage unknown');
 run("openDiscoveryLead(104)");

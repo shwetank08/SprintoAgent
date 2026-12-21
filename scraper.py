@@ -9,8 +9,10 @@ researched last week costs nothing this week.
 
 Run directly to test one domain:  python scraper.py example.com
 """
+import ipaddress
 import json
 import os
+import socket
 import re
 import sqlite3
 import threading
@@ -39,10 +41,36 @@ METHOD_LABELS = {"plain": "direct", "firecrawl": "Firecrawl", "api": "public API
 
 # ---------------------------------------------------------------- fetching
 
+_warn_lock = threading.Lock()
+
+
+def check_public(url):
+    """Refuse URLs whose host resolves to a private, loopback or other internal address.
+
+    A pasted domain or a redirect must not make the scraper read the user's router, NAS or
+    cloud metadata service and pass that text on to Gemini or Firecrawl.
+    """
+    host = urllib.parse.urlsplit(url).hostname or ""
+    for *_, address in socket.getaddrinfo(host, None):
+        ip = ipaddress.ip_address(address[0].split("%")[0])
+        if not ip.is_global:
+            raise ValueError(f"refused to fetch {host}: it resolves to an internal address")
+
+
+class PublicRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_public(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(PublicRedirects)
+
+
 def http_get(url, headers=None, limit=600_000, timeout=20, body=None):
     """Return (final URL, charset, body bytes); POSTs when body is given. Raises urllib errors."""
+    check_public(url)
     request = urllib.request.Request(url, data=body, headers={"User-Agent": USER_AGENT, **(headers or {})})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with _opener.open(request, timeout=timeout) as response:
         charset = response.headers.get_content_charset() or "utf-8"
         return response.geturl(), charset, response.read(limit)
 
@@ -177,6 +205,17 @@ def remember(url, page):
                    (url, datetime.now().isoformat(timespec="seconds"), json.dumps(page, ensure_ascii=False)))
 
 
+NOT_FOUND = re.compile(r"\b(404|page not found|not found|page (?:does not|doesn't|cannot be) (?:exist|found)|"
+                       r"no longer (?:exists|available)|oops)\b", re.I)
+MIN_WORDS = 8
+
+
+def not_content(text):
+    """True for text that is no evidence at all: almost no words, or a short "not found" screen."""
+    words = len(text.split())
+    return words < MIN_WORDS or (words < THIN_WORDS and bool(NOT_FOUND.search(text)))
+
+
 def fetch_page(url):
     """Fetch one page. The result's method is plain, firecrawl, empty, missing, blocked, robots or error."""
     hit = cached(url)
@@ -196,18 +235,19 @@ def fetch_page(url):
                     rendered = firecrawl(final)
                     if rendered:
                         page["thin"] = False      # Firecrawl tried; cache the outcome either way
-                        if len(rendered[0].split()) < THIN_WORDS:
-                            # Still nearly empty once rendered: a "page not found" screen served
-                            # as a normal page, or no real content. Not evidence.
-                            page.update(text="", links=[], method="empty")
-                        elif len(rendered[0].split()) > len(text.split()):
+                        if len(rendered[0].split()) > len(text.split()):
                             page.update(text=rendered[0], links=links + rendered[1], method="firecrawl")
+                        if not_content(page["text"]):
+                            # A "page not found" screen served as a normal page, or no words at all.
+                            # A short page with real text (e.g. "We are SOC 2 certified.") is kept.
+                            page.update(text="", links=[], method="empty")
                 except (OSError, ValueError):
                     pass                      # keep the thin plain text
         except urllib.error.HTTPError as error:
             # 401/403/429 is usually bot protection: the owner chose to keep automated traffic out.
             page["method"] = ("missing" if error.code in (404, 410)
                               else "blocked" if error.code in (401, 403, 429) else "error")
+            page["retry"] = error.code == 429
         except (OSError, ValueError):
             page["method"] = "error"
     page["text"] = page["text"][:PAGE_CHARS]
@@ -217,8 +257,9 @@ def fetch_page(url):
         if absolute.startswith(("http://", "https://")) and absolute not in resolved:
             resolved.append(absolute)
     page["links"] = resolved[:400]
-    # Network errors are retried next run; so are thin pages, in case a Firecrawl key is added.
-    if page["method"] != "error" and not page.get("thin"):
+    # Network errors and rate limits (429) are retried next run; so are thin pages, in case a
+    # Firecrawl key is added. A 401/403 or robots.txt refusal is the owner's choice and is cached.
+    if page["method"] != "error" and not page.get("thin") and not page.get("retry"):
         remember(url, page)
     return {**page, "cached": False}
 
@@ -234,11 +275,18 @@ NOT_YET = re.compile(r"\b(working towards?|in progress|pursuing|preparing for|un
                      r"automate[sd]?|automating)\b", re.I)
 
 
+def sentence(text, start, end):
+    """The sentence around text[start:end], so a nearby "Get a demo" button can't cancel a claim."""
+    left = max(text.rfind(mark, 0, start) for mark in ".!?\n")
+    rights = [i for i in (text.find(mark, end) for mark in ".!?\n") if i != -1]
+    return text[left + 1:min(rights) if rights else len(text)]
+
+
 def certification(text):
     """Return a quote if the page says the company already holds SOC 2 or ISO 27001."""
     for pattern in (CERTIFIED_AFTER, CERTIFIED_BEFORE):
         for match in pattern.finditer(text or ""):
-            if NOT_YET.search(text[max(0, match.start() - 80):match.end() + 30]):
+            if NOT_YET.search(sentence(text, match.start(), match.end())):
                 continue                      # "working toward SOC 2", or a vendor selling it
             start, end = max(0, match.start() - 40), min(len(text), match.end() + 40)
             while start > 0 and not text[start - 1].isspace():
@@ -353,8 +401,9 @@ def research_company(domain, warnings=None):
         thin = [entry["url"] for entry in result["log"] if entry.get("needs_js")]
         if thin and not os.environ.get("FIRECRAWL_API_KEY"):
             warnings.append(f"{domain}: {len(thin)} page(s) need JavaScript; set FIRECRAWL_API_KEY to read them.")
-        if firecrawl_problem[0] and firecrawl_problem[0] not in warnings:
-            warnings.append(firecrawl_problem[0])
+        with _warn_lock:                      # two workers can hit this at once
+            if firecrawl_problem[0] and firecrawl_problem[0] not in warnings:
+                warnings.append(firecrawl_problem[0])
 
 
 def _research(domain, base, result, get):
