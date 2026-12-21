@@ -43,10 +43,13 @@ run(`discoveryState.data={
 }`);
 run("go('discovery')");
 assert.match(element('content').innerHTML,/Daily Lead Records/);
-assert.match(element('content').innerHTML,/Import 3 qualified/);
+assert.match(element('content').innerHTML,/Import 3 Qualified/);
 assert.doesNotMatch(element('content').innerHTML,/Run Demo/);
 assert.match(element('content').innerHTML,/Monday List/);
-assert.match(element('content').innerHTML,/Research list/);
+assert.match(element('content').innerHTML,/Research List/);
+assert.match(element('content').innerHTML,/scaleX\(0\.9\)/);             // bars scale instead of resizing
+assert.match(run("weekLabel('2026-12-21')"),/^Week of .*2026/);              // locale-formatted week label
+assert.equal(run("weekLabel('bad')"),'bad');
 assert.equal(run("listSize('acme.com\\nbeta.io, acme.com')"),2);
 assert.equal(run("listSize('https://www.acme.com/pricing\\nacme.com\\nACME.com.')"),1);   // matches the server's cleaning
 assert.equal(run("stageText('B')"),'Series B');

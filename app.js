@@ -16,6 +16,11 @@ const signals = [
   ['Security-sensitive buyers',10],['Cloud-native stack',10]
 ];
 const colors = [['rgba(124,140,255,.18)','#b7c1ff'],['rgba(63,214,180,.16)','#6ff0cf'],['rgba(255,184,77,.16)','#ffcf85'],['rgba(176,120,255,.18)','#d2b1ff'],['rgba(90,190,255,.16)','#9fdcff']];
+// Dates follow the reader's locale; week keys stay YYYY-MM-DD for grouping and tests.
+const dateFormat=new Intl.DateTimeFormat(undefined,{dateStyle:'medium'});
+const dateTimeFormat=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
+function dateTime(value){const d=new Date(value);return Number.isNaN(d.getTime())?String(value||''):dateTimeFormat.format(d)}
+function weekLabel(key){const [y,m,d]=String(key).split('-').map(Number);return y&&m&&d?'Week of '+dateFormat.format(new Date(y,m-1,d)):String(key)}
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const total = c => c.points.reduce((a,b)=>a+b,0);
 function relatedCorrections(c,logs){
@@ -53,7 +58,7 @@ const labels={pending:'Awaiting review',flagged:'Fit review',dropped:'Dropped',s
 const tagClass={pending:'warn',flagged:'blue',dropped:'bad',sent:'good',rejected:'bad',qualified:'good'};
 function tag(s){return `<span class="tag ${tagClass[s]||''}">${labels[s]||esc(s)}</span>`}
 function companyCell(c){const col=colors[(c.id-1)%colors.length];return `<div class="company"><span class="company-icon" style="background:${col[0]};color:${col[1]}">${esc(c.name.slice(0,2).toUpperCase())}</span><div><b>${esc(c.name)}</b><small>${esc(c.segment)} · ${stageText(c.stage)}</small></div></div>`}
-function scoreCell(c){return `<span class="score">${total(c)}</span><span class="muted">/100</span><span class="score-track"><i style="width:${total(c)}%"></i></span>`}
+function scoreCell(c){return `<span class="score">${total(c)}</span><span class="muted">/100</span><span class="score-track"><i style="transform:scaleX(${total(c)/100})"></i></span>`}
 function count(s){return state.companies.filter(c=>c.status===s).length}
 // Edit distance is O(n·m), so each log's score is computed once and stored on the log.
 function disagreement(log){
@@ -111,7 +116,7 @@ function overview(){
   <div class="pipeline-visual"><div class="donut" role="img" aria-label="Prospect distribution. ${stages.map(s=>s[0]+' '+s[1]).join(', ')}" style="background:${segments?'conic-gradient('+segments+')':'rgba(255,255,255,.08)'}"><div><strong>${n}</strong><span>Total</span></div></div>
   <div class="legend">${stages.map(s=>`<div class="legend-row"><i class="dot" aria-hidden="true" style="background:${s[2]};color:${s[2]}"></i>${s[0]}<b>${s[1]}</b></div>`).join('')}</div></div></section>
   <section class="panel"><div class="panel-head"><div><h2>Review Health</h2><p>Human decisions on drafts</p></div><span class="panel-symbol">${icon('activity')}</span></div>
-  ${[['Approved Untouched','approved'],['Edited','edited'],['Rejected','rejected']].map(([label,key])=>{const v=state.logs.filter(l=>l.decision===key).length;const pct=state.logs.length?Math.round(v/state.logs.length*100):0;return `<div class="status-line"><span>${label}</span><b>${pct}%</b></div><div class="progress ${key}"><i style="width:${pct}%"></i></div>`}).join('')}
+  ${[['Approved Untouched','approved'],['Edited','edited'],['Rejected','rejected']].map(([label,key])=>{const v=state.logs.filter(l=>l.decision===key).length;const pct=state.logs.length?Math.round(v/state.logs.length*100):0;return `<div class="status-line"><span>${label}</span><b>${pct}%</b></div><div class="progress ${key}"><i style="transform:scaleX(${pct/100})"></i></div>`}).join('')}
   <a class="link-btn" href="#feedback" data-go="feedback">Explore Feedback ${icon('arrow')}</a></section></div>
   <section class="panel"><div class="panel-head"><div><h2>Drafts Waiting for Review</h2><p>Inspect the evidence and approve, edit or reject each draft.</p></div><a class="link-btn" href="#review" data-go="review">View Queue ${icon('arrow')}</a></div>${table(pending.slice(0,5),'review')}</section>`;
 }
@@ -130,7 +135,7 @@ function feedback(){
   `<div class="metric-grid-3">${metric('Disagreement',n>=5?avg()+'/100':'—','Minimum 5 reviews to display','activity')}${metric('Edit frequency',n>=5?Math.round(edits/n*100)+'%':'—','Edited / reviewed','list')}${metric('Rejection rate',n>=5?Math.round(rejects/n*100)+'%':'—','Rejected / reviewed','activity')}</div>
   <section class="panel"><div class="panel-head"><div><h2>Weekly disagreement by role</h2><p>Weeks begin Monday. Scores require at least 5 reviews per role.</p></div></div>
   <div class="table-wrap"><table><thead><tr><th>Week of</th><th>Contact role</th><th>Reviews</th><th>Disagreement</th></tr></thead><tbody>
-  ${weeklyScores().map(w=>`<tr><td>${esc(w.week)}</td><td>${esc(w.role)}</td><td>${w.n}</td><td>${w.n>=5?w.score+'/100':'<span class="muted">Insufficient data</span>'}</td></tr>`).join('')}
+  ${weeklyScores().map(w=>`<tr><td>${esc(weekLabel(w.week))}</td><td>${esc(w.role)}</td><td>${w.n}</td><td>${w.n>=5?w.score+'/100':'<span class="muted">Insufficient data</span>'}</td></tr>`).join('')}
   </tbody></table></div></section>
   <section class="panel"><div class="panel-head"><div><h2>Correction records</h2><p>Original and final text, context and reviewer rationale.</p></div><span class="tag blue">${n} records</span></div>
   ${state.logs.length?state.logs.slice().reverse().map(l=>`<details class="record"><summary>${esc(l.company)} · ${esc(l.decision)} · ${disagreement(l)}/100</summary><div class="detail-box"><b>${esc(l.segment)} · ${stageText(l.stage)} · ${esc(l.role)}</b><p>${esc(l.evidence)}</p><p class="muted">Reason · ${esc(l.reason)}</p></div><span class="label">Original draft</span><pre>${esc(l.original)}</pre><span class="label">Final version</span><pre>${esc(l.final||'Rejected without replacement')}</pre></details>`).join(''):'<div class="empty">Review a draft to capture your first correction.</div>'}
@@ -159,17 +164,17 @@ function discoveryView(){
   ${metric('Needs Review',d.leads.filter(l=>['fit_review','needs_contact'].includes(l.status)).length,'Fit or contact check','activity')}</div>
   <section class="panel"><div class="panel-head"><div><h2>Monday List</h2><p>Paste company websites, one per line. Each is researched, scored and, if it qualifies, given a contact.</p></div><span class="tag blue" id="list-count">${listSize(discoveryState.listText)} websites</span></div>
   <label class="sr-only" for="monday-list">Company websites</label>
-  <textarea class="field list-box" id="monday-list" rows="6" spellcheck="false" autocomplete="off" placeholder="acme.com&#10;https://www.example.io">${esc(discoveryState.listText)}</textarea>
-  <div class="toolbar"><button class="btn primary" data-run="list" ${running||discoveryState.busy||!d.config.gemini?'disabled':''}>Research list</button>
+  <textarea class="field list-box" id="monday-list" rows="6" spellcheck="false" autocomplete="off" placeholder="acme.com&#10;https://www.example.io&#10;…">${esc(discoveryState.listText)}</textarea>
+  <div class="toolbar"><button class="btn primary" data-run="list" ${running||discoveryState.busy||!d.config.gemini?'disabled':''}>Research List</button>
   <span class="muted">Up to 25 websites. Hunter is only used for confirmed Series A–C fits.</span></div></section>
   <section class="panel"><div class="panel-head"><div><h2>Discovery Runs</h2><p>${esc(d.config.schedule)}</p></div></div>
-  <div class="toolbar"><button class="btn" data-run="live" ${running||discoveryState.busy||!d.config.gemini?'disabled':''}>Find from funding news</button>
+  <div class="toolbar"><button class="btn" data-run="live" ${running||discoveryState.busy||!d.config.gemini?'disabled':''}>Find From Funding News</button>
   <button class="btn" data-refresh>Refresh</button>
   <label class="sr-only" for="run-select">Select discovery run</label>
-  <select class="field" id="run-select" ${!d.runs.length?'disabled':''}>${d.runs.map(r=>`<option value="${r.id}" ${r.id===d.selected_run?'selected':''}>Run #${r.id} · ${esc(r.started.slice(0,16).replace('T',' '))} · ${runLabel(r)}</option>`).join('')}</select></div>
+  <select class="field" id="run-select" name="run" ${!d.runs.length?'disabled':''}>${d.runs.map(r=>`<option value="${r.id}" ${r.id===d.selected_run?'selected':''}>Run #${r.id} · ${esc(dateTime(r.started))} · ${runLabel(r)}</option>`).join('')}</select></div>
   <p class="muted">Gemini ${d.config.gemini?'configured':'not configured'} · Hunter ${d.config.hunter?'configured':'not configured'} · Firecrawl ${d.config.firecrawl?'configured':'not configured (JavaScript pages stay unread)'}. Live runs may use provider credits.</p>
   ${current?`<div class="hint">Run #${current.id} · ${esc(current.status)} · ${esc(current.trigger)} · ${runLabel(current)}${current.status==='running'?'<span class="run-progress" role="presentation"><i></i></span>':''}${current.warnings.length?'<ul>'+current.warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':''}</div>`:''}</section>
-  <section class="panel"><div class="panel-head"><div><h2>Daily Lead Records</h2><p>Inspect evidence and import records into the review workspace.</p></div><div class="actions"><span class="tag blue">${d.leads.length} records</span>${qualified?`<button class="btn primary" data-import-qualified>Import ${qualified} qualified</button>`:''}</div></div>
+  <section class="panel"><div class="panel-head"><div><h2>Daily Lead Records</h2><p>Inspect evidence and import records into the review workspace.</p></div><div class="actions"><span class="tag blue">${d.leads.length} records</span>${qualified?`<button class="btn primary" data-import-qualified>Import ${qualified} Qualified</button>`:''}</div></div>
   ${d.leads.length?`<div class="table-wrap"><table><thead><tr><th>Company</th><th>ICP Score</th><th>Status</th><th>Contact</th><th>Details</th></tr></thead><tbody>
   ${d.leads.map(l=>`<tr><td><b>${esc(l.name)}</b><small>${stageText(l.stage)} · ${esc(l.domain||'domain unknown')}</small></td><td>${scoreCell(l)}</td><td>${discoveryTag(l.status)}</td><td>${esc(l.contact||'Unassigned')}<small>${esc(l.role||'')}</small></td><td><button class="link-btn" data-lead="${l.id}">Inspect →</button></td></tr>`).join('')}
   </tbody></table></div>`:'<div class="empty">No records for this run yet.</div>'}</section>`;
@@ -324,7 +329,7 @@ function openCompany(id){
   <div class="form-row"><span class="label">Fit signals · total out of 100</span>
   ${signals.map(([s,max],i)=>`<div class="signal"><span>${s}</span><span>${locked?c.points[i]:`<input aria-label="${s}" class="field signal-input" name="signal-${i}" autocomplete="off" type="number" min="0" max="${max}" value="${c.points[i]}" style="width:60px;padding:3px 6px">`} / ${max}</span></div>`).join('')}</div>
   <div class="hint">70–100 qualifies for drafting. 40–69 needs a spot-check. Below 40 is dropped. Under 50 employees, prefer the CTO or founder.</div>
-  ${locked?'':`<div class="dialog-footer"><button class="btn primary" data-save-score>Save score and route</button></div>`}</div>`;
+  ${locked?'':`<div class="dialog-footer"><button class="btn primary" data-save-score>Save Score & Route</button></div>`}</div>`;
   dialog.showModal();
 }
 function openReview(c){
@@ -338,7 +343,7 @@ function openReview(c){
   <div class="form-row"><label class="label" for="draft">Draft · Edit Before Approval</label><textarea id="draft" name="draft" autocomplete="off" class="field">${esc(c.draft)}</textarea></div>
   <div class="form-row"><label class="label" for="reason">Reason for Edit or Rejection</label><input class="field" id="reason" name="reason" autocomplete="off" placeholder="Make the opening more specific…"></div>
   <p class="muted" style="font-size:12px">Approval delivers only to the local test inbox.</p>
-  <div class="dialog-footer"><button class="btn danger" data-decision="rejected">Reject</button><button class="btn" data-decision="edited">Save edit & approve</button><button class="btn primary" data-decision="approved">Approve</button></div></div>`;
+  <div class="dialog-footer"><button class="btn danger" data-decision="rejected">Reject</button><button class="btn" data-decision="edited">Save Edit & Approve</button><button class="btn primary" data-decision="approved">Approve</button></div></div>`;
   dialog.showModal();
 }
 function decide(kind){
@@ -387,7 +392,7 @@ function newCompany(){
   ${[['name','Company Name',''],['segment','Segment','B2B SaaS'],['size','Employee Count','50'],['contact','Contact Name',''],['role','Contact Role',''],['email','Contact Email',''],['source','Public Source Reference',''],['evidence','Evidence Summary','']].map(([key,label,val])=>`<div class="form-row"><label class="label" for="new-${key}">${label}</label><input class="field" id="new-${key}" name="${key}" autocomplete="off" ${key==='email'?'spellcheck="false" inputmode="email"':''} value="${val}" required type="${key==='size'?'number':key==='email'?'email':'text'}" ${key==='size'?'min="1"':''}></div>`).join('')}
   <div class="form-row"><label class="label" for="stage">Funding stage</label><select class="field" id="stage" name="stage"><option>A</option><option>B</option><option>C</option></select></div>
   <div class="form-row"><label class="label" for="b2b">Business software fit</label><select class="field" id="b2b" name="b2b"><option value="yes">B2B software or SaaS</option><option value="no">Other</option></select></div>
-  <span class="label">Fit signals</span>${signals.map(([s,max],i)=>`<div class="signal"><label for="point-${i}">${s}</label><span><input class="field" style="width:60px;padding:3px 6px" id="point-${i}" name="point${i}" type="number" min="0" max="${max}" value="0" required> / ${max}</span></div>`).join('')}
+  <span class="label">Fit signals</span>${signals.map(([s,max],i)=>`<div class="signal"><label for="point-${i}">${s}</label><span><input class="field" style="width:60px;padding:3px 6px" id="point-${i}" name="point${i}" type="number" inputmode="numeric" autocomplete="off" min="0" max="${max}" value="0" required> / ${max}</span></div>`).join('')}
   <div class="dialog-footer"><button class="btn primary" type="submit">Add and route</button></div></form></div>`;
   dialog.showModal();
 }

@@ -23,8 +23,8 @@
   function enter() {
     const blocks = gsap.utils.toArray(content.children);
     const cards = content.querySelectorAll('.metrics > *, .metric-grid-3 > *');
-    const tl = gsap.timeline({ defaults: { clearProps: 'transform,opacity,filter' } });
-    tl.from(blocks, { y: 18, opacity: 0, filter: 'blur(6px)', stagger: 0.07 })
+    const tl = gsap.timeline({ defaults: { clearProps: 'transform,opacity' } });
+    tl.from(blocks, { y: 18, opacity: 0, stagger: 0.07 })     // transform and opacity only: no blur on glass
       .from(cards, { y: 22, opacity: 0, scale: 0.96, stagger: 0.06, ease: 'back.out(1.6)' }, 0.08);
     rows(content.querySelectorAll('tbody tr'), tl, 0.25);
     counters(tl);
@@ -37,7 +37,7 @@
     tl.from(items, { x: -14, opacity: 0, duration: 0.45, stagger: 0.035, clearProps: 'transform,opacity' }, at);
     items.forEach(row => {
       const bar = row.querySelector('.score-track i');
-      if (bar) tl.from(bar, { width: 0, duration: 0.9, ease: 'power2.out' }, at + 0.1);
+      if (bar) tl.from(bar, { scaleX: 0, duration: 0.9, ease: 'power2.out', clearProps: false }, at + 0.1);   // keeps app.js's scaleX
     });
     return tl;
   }
