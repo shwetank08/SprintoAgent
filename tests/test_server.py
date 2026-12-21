@@ -1,6 +1,7 @@
 import gzip
 import http.client
 import json
+import os
 import tempfile
 import threading
 import time
@@ -61,22 +62,27 @@ class ServerTests(unittest.TestCase):
         finally:
             conn.close()
 
-    def test_dashboard_and_demo_api(self):
+    def test_dashboard_and_discovery_api(self):
         status, page = self.request("GET", "/")
         self.assertEqual(status, 200)
         self.assertIn(b"Lead Discovery", page)
         status, body = self.request("POST", "/api/discovery/run", json.dumps({"mode": "demo"}))
-        self.assertEqual(status, 202)
-        run_id = json.loads(body)["run_id"]
-        for _ in range(100):
-            status, body = self.request("GET", f"/api/discovery?run={run_id}")
-            snap = json.loads(body)
-            if snap["runs"][0]["status"] != "running":
-                break
-            time.sleep(.02)
+        self.assertEqual(status, 400)                       # demo mode no longer exists
+        lead = {"name": "Acme", "domain": "acme.com", "stage": "B", "points": [0] * 6, "score": 0, "status": "dropped"}
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(discovery, "live_pipeline", return_value=[lead]):
+            status, body = self.request("POST", "/api/discovery/run", json.dumps({"mode": "live"}))
+            self.assertEqual(status, 202)
+            run_id = json.loads(body)["run_id"]
+            for _ in range(100):
+                status, body = self.request("GET", f"/api/discovery?run={run_id}")
+                snap = json.loads(body)
+                if snap["runs"][0]["status"] != "running":
+                    break
+                time.sleep(.02)
         self.assertEqual(status, 200)
-        self.assertEqual(len(snap["leads"]), 10)
         self.assertEqual(snap["runs"][0]["status"], "completed")
+        self.assertEqual([l["name"] for l in snap["leads"]], ["Acme"])
 
 
 if __name__ == "__main__":

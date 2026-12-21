@@ -12,7 +12,7 @@ Alternatively, install Python 3.10 or newer and run from this directory
 python server.py
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765) and choose **Lead Discovery**. The first launch creates a fictional demo run. No external services are needed for demo mode.
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765) and choose **Lead Discovery**. All data is real: there is no demo mode or sample data, so add your keys (below) before the first run.
 
 If the browser does not open automatically, copy the URL printed in the command window into Edge or Chrome. The Windows launcher chooses another available port if 8765 is already in use. Opening `index.html` directly does not start the discovery service.
 
@@ -20,7 +20,7 @@ If the browser does not open automatically, copy the URL printed in the command 
 
 Copy `.env.example` to `.env` and enter your own `GEMINI_API_KEY` and `HUNTER_API_KEY`. Keep the file local. The service reads it on startup. You can also set these variables in the process environment. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`, the smallest and fastest Gemini model, which keeps test runs inside the free tier. Up to four companies are researched and scored at once, with Gemini calls spaced about 4.5 seconds apart to stay under the free per-minute limit.
 
-Choose **Run Live Discovery** to start a run. Provider calls may use credits. Gemini is required for live extraction and scoring. Hunter is optional, though leads without a resolved contact remain in **Needs Contact**.
+Choose **Run Discovery** to start a run, then **Import N qualified** to send its qualified leads to the review queue. Provider calls may use credits. Gemini is required for live extraction and scoring. Hunter is optional, though leads without a resolved contact remain in **Needs Contact**.
 
 The live pipeline
 
@@ -30,7 +30,7 @@ The live pipeline
 4. Scores six weighted signals. Points without a matching source quote are set to zero.
 5. Looks up eligible contacts using the role hierarchy and stores the result with its evidence and status.
 
-Indexed third-party references may be incomplete. Sites that require login or do not provide readable public pages are skipped. AI judgments and contact matches require human verification. No live provider calls were verified during development.
+Indexed third-party references may be incomplete. Sites that require login or do not provide readable public pages are skipped. AI judgments and contact matches require human verification. Hunter matches companies to domains by name, so a common name can resolve to the wrong company; check the domain before contacting anyone.
 
 ## Scraper
 
@@ -50,15 +50,15 @@ python scraper.py example.com
 
 ## Schedule
 
-Scheduling is off by default: demo runs are started by hand from **Lead Discovery**.
+Scheduling is off by default: runs are started by hand from **Lead Discovery**.
 
 Set `DISCOVERY_MODE=live` in `.env` to opt into scheduled live calls. While the server is running, the scheduler then starts one live run per weekday at or after 08:00 in the server’s local time. Starting the server later on a weekday catches up that day. Restart the server after changing settings. The scheduler does not run while the server is stopped. For unattended operation, run the service under your platform’s process manager.
 
 ## Data and review
 
-Discovery runs and lead snapshots are stored in `data/growth.sqlite3`. Select a run to inspect its records and evidence. Import a lead into the existing qualification and draft-review workspace. Imported records and review decisions are stored in browser local storage as separate copies. The workspace starts with ten fictional prospects and no review history, so feedback metrics reflect only your own decisions.
+Discovery runs and lead snapshots are stored in `data/growth.sqlite3`. Select a run to inspect its records and evidence. Import a lead into the existing qualification and draft-review workspace. Imported records and review decisions are stored in browser local storage as separate copies. The workspace starts empty and fills only with leads you import, so every company, contact and feedback metric comes from real runs and your own decisions.
 
-The review inbox is simulated. This project does not send real email or update a CRM or calendar.
+Sending is not connected yet: approved drafts go to the local **Test Inbox**, not to real recipients. This project does not send email or update a CRM or calendar.
 
 ## Checks
 
@@ -67,7 +67,7 @@ python -m unittest discover -s tests -p "test_*.py" -v
 node tests/workspace.test.cjs
 ```
 
-Python tests cover demo persistence, scheduled-run deduplication, role selection, evidence checks and the live pipeline with mocked providers. The Node checks cover dashboard rendering and review actions.
+Python tests cover run storage, removal of old demo runs, scheduled-run deduplication, role selection, evidence checks and the live pipeline with mocked providers. The Node checks cover dashboard rendering and review actions.
 
 ## Provider references
 

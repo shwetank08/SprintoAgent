@@ -78,6 +78,9 @@ def init_db():
             UNIQUE(run_id, domain)
         );
         """)
+        # Demo mode is gone: remove the invented companies it stored.
+        db.execute("DELETE FROM leads WHERE run_id IN (SELECT id FROM runs WHERE mode='demo')")
+        db.execute("DELETE FROM runs WHERE mode='demo'")
 
 
 def now():
@@ -358,7 +361,7 @@ def evaluate_company(name, stage, news, domain, warnings):
                 "evidence": "Already certified: “" + research["certified"] + "”",
                 "certified_quote": research["certified"], "source": news["url"],
                 "sources": [{"label": s["label"], "url": s["url"]} for s in sources],
-                "signal_evidence": [], "research_log": research["log"], "demo": False}
+                "signal_evidence": [], "research_log": research["log"]}
     sources.extend(indexed_signals(name))
     scoring_prompt = (
         f"Evaluate {name} for Sprinto's B2B SaaS ICP using only these public sources. "
@@ -401,47 +404,16 @@ def evaluate_company(name, stage, news, domain, warnings):
             "source": news["url"], "sources": [
                 {"label": s["label"], "url": s["url"]} for s in sources],
             "signal_evidence": evidence, "research_log": research["log"],
-            "open_roles": research["open_roles"], **contact, "demo": False}
-
-
-def demo_pipeline(warnings):
-    fixtures = [
-        ("AsterLedger", "B", [25, 20, 15, 10, 10, 10], "Hiring a compliance lead for enterprise audit preparation.", "Head of Compliance"),
-        ("Northlake Data", "A", [20, 20, 15, 10, 5, 10], "Expanding enterprise analytics and compliance hiring.", "CTO"),
-        ("CedarCloud", "C", [25, 20, 10, 15, 10, 10], "New enterprise customers request audit evidence.", "CISO"),
-        ("FlowMetric", "B", [20, 15, 15, 10, 10, 10], "Launching an enterprise reporting tier with compliance requirements.", "Head of Security"),
-        ("OrbitWorks", "A", [20, 20, 10, 10, 5, 10], "Careers page lists a compliance engineering role.", "Founder"),
-        ("HarborStack", "B", [20, 20, 10, 10, 10, 5], "Preparing for a customer compliance review.", "Head of Compliance"),
-        ("SignalBridge", "A", [15, 15, 10, 10, 5, 5], "Recent funding suggests growth; audit timing is unconfirmed.", "CTO"),
-        ("AtlasRoute", "C", [15, 10, 10, 10, 5, 10], "Enterprise expansion is visible; certification status is unclear.", "Head of IT"),
-        ("PocketCanvas", "A", [5, 5, 10, 5, 5, 5], "Product mainly serves individual creators.", "Founder"),
-        ("MarketMint", "B", [10, 5, 5, 5, 5, 5], "Consumer marketplace with limited enterprise demand.", "CEO"),
-    ]
-    leads = []
-    for i, (name, stage, points, evidence, role) in enumerate(fixtures):
-        domain = normalize_name(name) + ".example"
-        score = sum(points)
-        status = "qualified" if score >= 70 else "fit_review" if score >= 40 else "dropped"
-        url = "https://" + domain + "/updates"
-        leads.append({"name": name, "domain": domain, "stage": stage, "segment": "B2B SaaS",
-                      "size": 40 if stage == "A" else 110, "points": points, "score": score,
-                      "b2b": i != 8, "status": status, "evidence": evidence, "source": url,
-                      "sources": [{"label": "Fictional demo source", "url": url}],
-                      "signal_evidence": [],
-                      "contact": "Demo Contact" if status == "qualified" else "",
-                      "role": role if status == "qualified" else "",
-                      "email": "contact@" + domain if status == "qualified" else "",
-                      "contact_source": "Demo fixture", "demo": True})
-    return leads
+            "open_roles": research["open_roles"], **contact}
 
 
 _run_lock = threading.Lock()
 
 
-def start_run(mode, trigger="manual", scheduled_day=None):
-    if mode not in ("demo", "live"):
-        raise ValueError("Choose demo or live mode.")
-    if mode == "live" and not os.environ.get("GEMINI_API_KEY"):
+def start_run(mode="live", trigger="manual", scheduled_day=None):
+    if mode != "live":
+        raise ValueError("Only live discovery is available; it uses real public sources.")
+    if not os.environ.get("GEMINI_API_KEY"):
         raise ValueError("Set GEMINI_API_KEY before running live discovery.")
     with _run_lock:
         with connect() as db:
@@ -453,15 +425,15 @@ def start_run(mode, trigger="manual", scheduled_day=None):
                 "INSERT INTO runs(started,mode,trigger,status,scheduled_day) VALUES(?,?,?,'running',?)",
                 (now(), mode, trigger, scheduled_day))
             run_id = cursor.lastrowid
-        threading.Thread(target=execute_run, args=(run_id, mode), daemon=True).start()
+        threading.Thread(target=execute_run, args=(run_id,), daemon=True).start()
         return run_id
 
 
-def execute_run(run_id, mode):
+def execute_run(run_id):
     warnings = []
     status = "completed"
     try:
-        leads = demo_pipeline(warnings) if mode == "demo" else live_pipeline(warnings)
+        leads = live_pipeline(warnings)
         with connect() as db:
             for lead in leads:
                 domain = lead.get("domain") or "name:" + normalize_name(lead["name"])
@@ -492,13 +464,12 @@ def snapshot(run_id=None):
             "config": {"gemini": bool(os.environ.get("GEMINI_API_KEY")),
                        "hunter": bool(os.environ.get("HUNTER_API_KEY")),
                        "firecrawl": bool(os.environ.get("FIRECRAWL_API_KEY")),
-                       "schedule_mode": os.environ.get("DISCOVERY_MODE", "demo"),
                        "schedule": ("Weekdays at 08:00 server local time"
                                     if os.environ.get("DISCOVERY_MODE") == "live" else "Manual runs only")}}
 
 
 def scheduler(stop_event):
-    """Start one live run per weekday. Demo data never changes, so demo mode does not schedule."""
+    """Start one run per weekday at 08:00, only when DISCOVERY_MODE=live (runs use provider credits)."""
     while not stop_event.is_set():
         current = datetime.now().astimezone()
         day = current.date().isoformat()

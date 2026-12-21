@@ -15,18 +15,6 @@ const signals = [
   ['Growth momentum',15],['Certification gap',15],
   ['Security-sensitive buyers',10],['Cloud-native stack',10]
 ];
-const seedRows = [
-  ['FinEdge','Fintech','B',120,[25,25,15,15,10,10],'pending','Hiring a compliance manager to prepare for SOC 2.','Priya Shah','Head of Compliance'],
-  ['CloudHarbor','B2B SaaS','A',42,[25,20,15,10,10,10],'pending','Expanding its enterprise platform team and preparing for customer audits.','Alex Morgan','CTO'],
-  ['MetricFlow','Analytics','B',85,[20,20,15,10,10,10],'pending','Enterprise analytics customers can request a SOC 2 report.','Jordan Lee','Head of Security'],
-  ['LedgerLoop','Fintech','C',210,[25,20,15,10,10,10],'pending','New enterprise payment product includes an audit readiness initiative.','Sam Rivera','CISO'],
-  ['NimbleOps','Dev tools','A',38,[20,20,15,10,5,10],'pending','Careers page mentions a compliance engineering hire.','Taylor Kim','Founder'],
-  ['BrightStack','B2B SaaS','B',96,[20,20,10,10,5,10],'pending','Enterprise procurement requests include compliance documentation.','Casey Patel','Head of IT'],
-  ['OrbitDesk','B2B SaaS','A',65,[15,15,10,10,5,10],'flagged','Recent funding announced, but audit timing is not confirmed.','Jamie Chen','CTO'],
-  ['VectorLake','Analytics','B',76,[15,10,10,10,5,10],'flagged','Cloud platform serves regulated teams; certification status unclear.','Robin Das','VP Engineering'],
-  ['PulseGrid','Dev tools','A',35,[5,5,10,5,5,5],'dropped','Primarily serves individual developers.','Morgan Roy','Founder'],
-  ['AcmeCart','Commerce','B',60,[10,5,5,5,5,5],'dropped','Consumer commerce focus with limited enterprise demand.','Dana Roy','CEO']
-];
 const colors = [['rgba(124,140,255,.18)','#b7c1ff'],['rgba(63,214,180,.16)','#6ff0cf'],['rgba(255,184,77,.16)','#ffcf85'],['rgba(176,120,255,.18)','#d2b1ff'],['rgba(90,190,255,.16)','#9fdcff']];
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const total = c => c.points.reduce((a,b)=>a+b,0);
@@ -47,17 +35,12 @@ function draftFor(c,logs=[]){
   const ask=guidance.includes('short')||guidance.includes('cta')
     ? 'Open to a 15-minute conversation?'
     : 'Would a short conversation about your current approach be useful?';
-  return `Hi ${c.contact.split(' ')[0]},\n\n${opening} That can make gathering audit evidence a time-consuming process.\n\nSprinto helps SaaS teams organize compliance workflows. ${ask}\n\nBest,\nSprinto Growth`;
+  return `Hi ${(c.contact||'').split(' ')[0]||'there'},\n\n${opening} That can make gathering audit evidence a time-consuming process.\n\nSprinto helps SaaS teams organize compliance workflows. ${ask}\n\nBest,\nSprinto Growth`;
 }
-function makeSeed(){
-  const companies=seedRows.map((r,i)=>({id:i+1,name:r[0],segment:r[1],stage:r[2],size:r[3],points:r[4],status:r[5],evidence:r[6],contact:r[7],role:r[8],email:`${r[7].toLowerCase().split(' ')[0]}@${r[0].toLowerCase().replace(/[^a-z]/g,'')}.example`,source:`https://${r[0].toLowerCase().replace(/[^a-z]/g,'')}.example/updates`,draft:'',sentText:''}));
-  companies.forEach(c=>{c.b2b=c.name!=='AcmeCart'&&c.name!=='PulseGrid';c.draft=draftFor(c)});
-  // Review history starts empty: feedback metrics only reflect real decisions.
-  return {companies,logs:[]};
-}
-const storageKey='sprinto-growth-workspace-v2';
+function emptyWorkspace(){return {companies:[],logs:[]}}
+const storageKey='sprinto-growth-workspace-v3';   // v3: real leads only, no sample companies
 let state;
-try {state=JSON.parse(localStorage.getItem(storageKey))||makeSeed()} catch {state=makeSeed()}
+try {state=JSON.parse(localStorage.getItem(storageKey))||emptyWorkspace()} catch {state=emptyWorkspace()}
 let view='overview', filter='all', query='';
 let discoveryState={data:null,error:'',busy:false,selected:null};
 let discoveryTimer;
@@ -107,6 +90,7 @@ function metric(title,value,note,iconName){
 }
 function head(kicker,title,subtitle,action=''){return `<div class="page-head"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p class="sub">${subtitle}</p></div>${action}</div>`}
 function table(rows,mode){
+  if(!state.companies.length)return emptyHint(mode==='review'?'reviewing drafts':'qualifying');
   if(!rows.length)return '<div class="empty">No matching companies.</div>';
   return `<div class="table-wrap"><table><thead><tr><th>Company</th><th>Fit score</th><th>${mode==='review'?'Contact':'Status'}</th><th></th></tr></thead><tbody>${rows.map(c=>`<tr><td>${companyCell(c)}</td><td>${scoreCell(c)}</td><td>${mode==='review'?`<b>${esc(c.contact)}</b><small>${esc(c.role)}</small>`:tag(c.status)}</td><td><button class="link-btn" data-open="${c.id}">${c.status==='pending'?'Review →':'Details →'}</button></td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -118,7 +102,7 @@ function overview(){
   const pending=state.companies.filter(c=>c.status==='pending');
   const ready=state.logs.length>=5;
   return head('Growth Operations','Outbound Overview','Track prospect fit, draft reviews and learning signals in one workspace.', `<a class="btn primary" href="#review" data-go="review">Open Review Queue ${icon('arrow')}</a>`)+
-  `<div class="metrics">${metric('Companies in list',n,'Current sample list','building')}${metric('Awaiting review',pending.length,'Drafts need your decision','list')}${metric('Test sent',count('sent'),'Delivered to test inbox','mail')}${metric('Disagreement',ready?avg()+'/100':'—','Lower is better · '+state.logs.length+' reviews','activity')}</div>
+  `<div class="metrics">${metric('Companies in list',n,'Imported from discovery','building')}${metric('Awaiting review',pending.length,'Drafts need your decision','list')}${metric('Test sent',count('sent'),'Delivered to test inbox','mail')}${metric('Disagreement',ready?avg()+'/100':'—','Lower is better · '+state.logs.length+' reviews','activity')}</div>
   <div class="overview-grid"><section class="panel"><div class="panel-head"><div><h2>Prospect Pipeline</h2><p>Distribution across the current list</p></div><span class="tag blue">${n} companies</span></div>
   <div class="pipeline-visual"><div class="donut" role="img" aria-label="Prospect distribution. ${stages.map(s=>s[0]+' '+s[1]).join(', ')}" style="background:${segments?'conic-gradient('+segments+')':'rgba(255,255,255,.08)'}"><div><strong>${n}</strong><span>Total</span></div></div>
   <div class="legend">${stages.map(s=>`<div class="legend-row"><i class="dot" aria-hidden="true" style="background:${s[2]};color:${s[2]}"></i>${s[0]}<b>${s[1]}</b></div>`).join('')}</div></div></section>
@@ -169,17 +153,16 @@ function discoveryView(){
   ${metric('Companies Shortlisted',d.leads.length,'Selected run','building')}
   ${metric('ICP Qualified',qualified,'With a contact record','list')}
   ${metric('Needs Review',d.leads.filter(l=>['fit_review','needs_contact'].includes(l.status)).length,'Fit or contact check','activity')}</div>
-  <section class="panel"><div class="panel-head"><div><h2>Discovery Runs</h2><p>${esc(d.config.schedule)} · ${esc(d.config.schedule_mode)} mode</p></div></div>
-  <div class="toolbar"><button class="btn primary" data-run="demo" ${running||discoveryState.busy?'disabled':''}>Run Demo</button>
-  <button class="btn" data-run="live" ${running||discoveryState.busy||!d.config.gemini?'disabled':''}>Run Live Discovery</button>
+  <section class="panel"><div class="panel-head"><div><h2>Discovery Runs</h2><p>${esc(d.config.schedule)}</p></div></div>
+  <div class="toolbar"><button class="btn primary" data-run="live" ${running||discoveryState.busy||!d.config.gemini?'disabled':''}>Run Discovery</button>
   <button class="btn" data-refresh>Refresh</button>
   <label class="sr-only" for="run-select">Select discovery run</label>
   <select class="field" id="run-select" ${!d.runs.length?'disabled':''}>${d.runs.map(r=>`<option value="${r.id}" ${r.id===d.selected_run?'selected':''}>Run #${r.id} · ${esc(r.started.slice(0,16).replace('T',' '))} · ${esc(r.mode)}</option>`).join('')}</select></div>
   <p class="muted">Gemini ${d.config.gemini?'configured':'not configured'} · Hunter ${d.config.hunter?'configured':'not configured'} · Firecrawl ${d.config.firecrawl?'configured':'not configured (JavaScript pages stay unread)'}. Live runs may use provider credits.</p>
   ${current?`<div class="hint">Run #${current.id} · ${esc(current.status)} · ${esc(current.trigger)} · ${esc(current.mode)}${current.warnings.length?'<ul>'+current.warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':''}</div>`:''}</section>
-  <section class="panel"><div class="panel-head"><div><h2>Daily Lead Records</h2><p>Inspect evidence and import records into the review workspace.</p></div><span class="tag blue">${d.leads.length} records</span></div>
+  <section class="panel"><div class="panel-head"><div><h2>Daily Lead Records</h2><p>Inspect evidence and import records into the review workspace.</p></div><div class="actions"><span class="tag blue">${d.leads.length} records</span>${qualified?`<button class="btn primary" data-import-qualified>Import ${qualified} qualified</button>`:''}</div></div>
   ${d.leads.length?`<div class="table-wrap"><table><thead><tr><th>Company</th><th>ICP Score</th><th>Status</th><th>Contact</th><th>Details</th></tr></thead><tbody>
-  ${d.leads.map(l=>`<tr><td><b>${esc(l.name)}</b><small>Series ${esc(l.stage)} · ${l.demo?'Demo':'Public sources'}</small></td><td>${scoreCell(l)}</td><td>${discoveryTag(l.status)}</td><td>${esc(l.contact||'Unassigned')}<small>${esc(l.role||'')}</small></td><td><button class="link-btn" data-lead="${l.id}">Inspect →</button></td></tr>`).join('')}
+  ${d.leads.map(l=>`<tr><td><b>${esc(l.name)}</b><small>Series ${esc(l.stage)} · ${esc(l.domain||'domain unknown')}</small></td><td>${scoreCell(l)}</td><td>${discoveryTag(l.status)}</td><td>${esc(l.contact||'Unassigned')}<small>${esc(l.role||'')}</small></td><td><button class="link-btn" data-lead="${l.id}">Inspect →</button></td></tr>`).join('')}
   </tbody></table></div>`:'<div class="empty">No records for this run yet.</div>'}</section>`;
 }
 async function loadDiscovery(run=null){
@@ -199,7 +182,7 @@ async function loadDiscovery(run=null){
   if(view==='discovery')render();
 }
 async function runDiscovery(mode){
-  if(mode==='live'&&!window.confirm('Run live discovery? This may consume Gemini and Hunter credits.'))return;
+  if(!window.confirm('Run discovery? This uses Gemini, Hunter and Firecrawl credits.'))return;
   discoveryState.busy=true;render();
   try{
     const response=await fetch('/api/discovery/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode})});
@@ -231,15 +214,26 @@ function openDiscoveryLead(id){
   <div class="dialog-footer"><button class="btn" data-close>Close</button><button class="btn primary" data-import="${lead.id}">Import to Workspace</button></div></div>`;
   dialog.showModal();
 }
+function inWorkspace(l){return state.companies.some(c=>(l.domain&&c.domain===l.domain)||c.name.toLowerCase()===l.name.toLowerCase())}
+function addLead(l){
+  const c={...l,id:Math.max(0,...state.companies.map(x=>x.id))+1,contact:l.contact||'',role:l.role||'',email:l.email||'',
+    status:l.status==='qualified'?'pending':l.status==='dropped'?'dropped':'flagged',sentText:''};
+  c.draft=draftFor(c,state.logs);state.companies.push(c);
+}
 function importLead(id){
   const l=discoveryState.data?.leads.find(x=>x.id===id);
   if(!l)return;
-  if(state.companies.some(c=>(l.domain&&c.domain===l.domain)||c.name.toLowerCase()===l.name.toLowerCase())){
-    formError('This company is already in the workspace.');return;
-  }
-  const c={...l,id:Math.max(0,...state.companies.map(x=>x.id))+1,contact:l.contact||'',role:l.role||'',email:l.email||'',
-    status:l.status==='qualified'?'pending':l.status==='dropped'?'dropped':'flagged',sentText:''};
-  c.draft=draftFor(c,state.logs);state.companies.push(c);save();dialog.close();go('qualification');notify('Lead imported into the workspace.');
+  if(inWorkspace(l)){formError('This company is already in the workspace.');return}
+  addLead(l);save();dialog.close();go('qualification');notify('Lead imported into the workspace.');
+}
+function importQualified(){
+  const fresh=(discoveryState.data?.leads||[]).filter(l=>l.status==='qualified'&&!inWorkspace(l));
+  fresh.forEach(addLead);
+  if(fresh.length){save();go('review')}
+  notify(fresh.length?`${fresh.length} qualified lead${fresh.length>1?'s':''} imported for review.`:'No new qualified leads in this run.');
+}
+function emptyHint(kind){
+  return `<div class="empty">No companies yet. Run discovery and import its qualified leads to start ${kind}.<br><a class="link-btn" href="#discovery" data-go="discovery">Go to Lead Discovery ${icon('arrow')}</a></div>`;
 }
 function render(){
   const titles={overview:'Overview',discovery:'Lead Discovery',qualification:'Qualification',review:'Review Queue',feedback:'Feedback Loop',inbox:'Test Inbox'};
@@ -305,7 +299,7 @@ function openCompany(id){
   dialog.innerHTML=`<div class="dialog-inner"><div class="dialog-header"><div><div class="eyebrow">Company Details</div><h2 id="dialog-title">${esc(c.name)}</h2></div><button class="close" data-close aria-label="Close">×</button></div>
   <div id="dialog-error" class="form-error" role="alert" hidden></div>
   <div class="actions">${tag(c.status)}<span class="tag blue">Series ${esc(c.stage)}</span></div>
-  <div class="detail-box"><span class="label">Public evidence · sample</span><p>${esc(c.evidence)}</p><small>${esc(c.source)}</small></div>
+  <div class="detail-box"><span class="label">Public evidence</span><p>${esc(c.evidence)}</p><small>${esc(c.source)}</small></div>
   <p><b>${esc(c.contact)}</b> · ${esc(c.role)}</p><small>${esc(c.email)}</small>
   ${locked?'':`<div class="form-row"><label class="label" for="edit-contact">Contact Name</label><input class="field" id="edit-contact" name="contact" autocomplete="off" value="${esc(c.contact)}"></div>
   <div class="form-row"><label class="label" for="edit-role">Contact Role</label><input class="field" id="edit-role" name="role" autocomplete="off" value="${esc(c.role)}"></div>
@@ -398,6 +392,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.open)openCompany(Number(b.dataset.open));
   if(b.dataset.lead)openDiscoveryLead(Number(b.dataset.lead));
   if(b.dataset.import)importLead(Number(b.dataset.import));
+  if(b.dataset.importQualified!==undefined)importQualified();
   if(b.dataset.run)runDiscovery(b.dataset.run);
   if(b.hasAttribute('data-refresh'))loadDiscovery(discoveryState.selected);
   if(b.hasAttribute('data-close'))requestClose();

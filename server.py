@@ -91,7 +91,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Send a JSON object.")
-            run_id = discovery.start_run(body.get("mode", "demo"))
+            run_id = discovery.start_run(body.get("mode", "live"))
             self.send_json(202, {"run_id": run_id})
         except (ValueError, json.JSONDecodeError) as error:
             self.send_json(400, {"error": str(error)})
@@ -106,7 +106,6 @@ def main():
     discovery.init_db()
     with discovery.connect() as db:
         db.execute("UPDATE runs SET status='interrupted',finished=? WHERE status='running'", (discovery.now(),))
-        has_runs = db.execute("SELECT 1 FROM runs LIMIT 1").fetchone()
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     except OSError:
@@ -114,8 +113,6 @@ def main():
             raise
         # Pick an available port if the default is already in use.
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    if not has_runs:
-        discovery.start_run("demo", "sample")
     stop = threading.Event()
     threading.Thread(target=discovery.scheduler, args=(stop,), daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/"

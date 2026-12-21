@@ -21,27 +21,45 @@ class DiscoveryTests(unittest.TestCase):
         self.path.stop()
         self.temp.cleanup()
 
-    def test_demo_and_history(self):
-        run_id = d.start_run("demo")
+    def wait(self, run_id):
         for _ in range(100):
             snap = d.snapshot(run_id)
             if snap["runs"][0]["status"] != "running":
-                break
+                return snap
             time.sleep(.02)
+        return snap
+
+    def test_only_live_runs_exist(self):
+        with self.assertRaises(ValueError):
+            d.start_run("demo")
+        with patch.dict(os.environ, {"GEMINI_API_KEY": ""}), self.assertRaises(ValueError):
+            d.start_run()
+
+    def test_run_stores_live_leads(self):
+        lead = {"name": "Acme", "domain": "acme.com", "stage": "B", "points": [25, 25, 15, 0, 10, 10],
+                "score": 85, "status": "qualified"}
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d, "live_pipeline", return_value=[lead]):
+            snap = self.wait(d.start_run())
         self.assertEqual(snap["runs"][0]["status"], "completed")
-        self.assertEqual(len(snap["leads"]), 10)
-        self.assertEqual(sum(l["status"] == "qualified" for l in snap["leads"]), 6)
-        self.assertTrue(all(l["score"] == sum(l["points"]) for l in snap["leads"]))
-        self.assertTrue(all(l["demo"] for l in snap["leads"]))
+        self.assertEqual(snap["runs"][0]["mode"], "live")
+        self.assertEqual([l["name"] for l in snap["leads"]], ["Acme"])
+
+    def test_old_demo_runs_are_removed(self):
+        with d.connect() as db:
+            run_id = db.execute("INSERT INTO runs(started,mode,trigger,status) VALUES('x','demo','sample','completed')").lastrowid
+            db.execute("INSERT INTO leads(run_id,domain,payload) VALUES(?,?,?)", (run_id, "fake.example", "{}"))
+        d.init_db()
+        self.assertEqual(d.snapshot()["runs"], [])
+        with d.connect() as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM leads").fetchone())
 
     def test_scheduled_day_deduplication(self):
-        d.start_run("demo", "scheduled", "2026-12-18")
-        for _ in range(100):
-            if d.snapshot()["runs"][0]["status"] != "running":
-                break
-            time.sleep(.02)
-        with self.assertRaises(ValueError):
-            d.start_run("demo", "scheduled", "2026-12-18")
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d, "live_pipeline", return_value=[]):
+            self.wait(d.start_run("live", "scheduled", "2026-12-18"))
+            with self.assertRaises(ValueError):
+                d.start_run("live", "scheduled", "2026-12-18")
 
     def test_roles_and_grounding(self):
         self.assertLess(d.role_rank("Head of Compliance", 100), d.role_rank("CTO", 100))
