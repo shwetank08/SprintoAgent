@@ -84,6 +84,13 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(snap["runs"][0]["status"], "completed")
         self.assertEqual([l["name"] for l in snap["leads"]], ["Acme"])
 
+    def test_list_run_rejects_bad_websites(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}):
+            status, body = self.request("POST", "/api/discovery/run",
+                                        json.dumps({"mode": "list", "domains": ["acme.com\nnot a website"]}))
+        self.assertEqual(status, 400)
+        self.assertIn("Not a website", json.loads(body)["error"])
+
 
 if __name__ == "__main__":
     unittest.main()

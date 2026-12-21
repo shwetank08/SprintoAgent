@@ -42,14 +42,17 @@ const storageKey='sprinto-growth-workspace-v3';   // v3: real leads only, no sam
 let state;
 try {state=JSON.parse(localStorage.getItem(storageKey))||emptyWorkspace()} catch {state=emptyWorkspace()}
 let view='overview', filter='all', query='';
-let discoveryState={data:null,error:'',busy:false,selected:null};
+let discoveryState={data:null,error:'',busy:false,selected:null,listText:''};
+function stageText(s){return ['A','B','C'].includes(s)?'Series '+s:s==='seed'?'Seed':s==='later'?'Series D+':s==='public'?'Public':'Stage unknown'}
+function listSize(text){return new Set(String(text||'').toLowerCase().split(/[\s,;]+/).filter(Boolean)).size}
+const runLabel=r=>r.mode==='list'?'Monday list':'Funding news';
 let discoveryTimer;
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{}}
 function notify(message){const el=document.getElementById('toast');el.textContent=message;el.style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>el.style.display='none',2800)}
 const labels={pending:'Awaiting review',flagged:'Fit review',dropped:'Dropped',sent:'Test sent',rejected:'Rejected',qualified:'Qualified'};
 const tagClass={pending:'warn',flagged:'blue',dropped:'bad',sent:'good',rejected:'bad',qualified:'good'};
 function tag(s){return `<span class="tag ${tagClass[s]||''}">${labels[s]||esc(s)}</span>`}
-function companyCell(c){const col=colors[(c.id-1)%colors.length];return `<div class="company"><span class="company-icon" style="background:${col[0]};color:${col[1]}">${esc(c.name.slice(0,2).toUpperCase())}</span><div><b>${esc(c.name)}</b><small>${esc(c.segment)} · Series ${esc(c.stage)}</small></div></div>`}
+function companyCell(c){const col=colors[(c.id-1)%colors.length];return `<div class="company"><span class="company-icon" style="background:${col[0]};color:${col[1]}">${esc(c.name.slice(0,2).toUpperCase())}</span><div><b>${esc(c.name)}</b><small>${esc(c.segment)} · ${stageText(c.stage)}</small></div></div>`}
 function scoreCell(c){return `<span class="score">${total(c)}</span><span class="muted">/100</span><span class="score-track"><i style="width:${total(c)}%"></i></span>`}
 function count(s){return state.companies.filter(c=>c.status===s).length}
 // Edit distance is O(n·m), so each log's score is computed once and stored on the log.
@@ -129,7 +132,7 @@ function feedback(){
   ${weeklyScores().map(w=>`<tr><td>${esc(w.week)}</td><td>${esc(w.role)}</td><td>${w.n}</td><td>${w.n>=5?w.score+'/100':'<span class="muted">Insufficient data</span>'}</td></tr>`).join('')}
   </tbody></table></div></section>
   <section class="panel"><div class="panel-head"><div><h2>Correction records</h2><p>Original and final text, context and reviewer rationale.</p></div><span class="tag blue">${n} records</span></div>
-  ${state.logs.length?state.logs.slice().reverse().map(l=>`<details class="record"><summary>${esc(l.company)} · ${esc(l.decision)} · ${disagreement(l)}/100</summary><div class="detail-box"><b>${esc(l.segment)} · Series ${esc(l.stage)} · ${esc(l.role)}</b><p>${esc(l.evidence)}</p><p class="muted">Reason · ${esc(l.reason)}</p></div><span class="label">Original draft</span><pre>${esc(l.original)}</pre><span class="label">Final version</span><pre>${esc(l.final||'Rejected without replacement')}</pre></details>`).join(''):'<div class="empty">Review a draft to capture your first correction.</div>'}
+  ${state.logs.length?state.logs.slice().reverse().map(l=>`<details class="record"><summary>${esc(l.company)} · ${esc(l.decision)} · ${disagreement(l)}/100</summary><div class="detail-box"><b>${esc(l.segment)} · ${stageText(l.stage)} · ${esc(l.role)}</b><p>${esc(l.evidence)}</p><p class="muted">Reason · ${esc(l.reason)}</p></div><span class="label">Original draft</span><pre>${esc(l.original)}</pre><span class="label">Final version</span><pre>${esc(l.final||'Rejected without replacement')}</pre></details>`).join(''):'<div class="empty">Review a draft to capture your first correction.</div>'}
   <div class="hint">Disagreement uses 0 for untouched approvals, 100 for rejections and normalized character edit distance for edits. Metrics describe reviewer decisions and do not measure buyer response.</div></section>`;
 }
 function inbox(){
@@ -144,7 +147,7 @@ function discoveryTag(status){
 }
 function discoveryView(){
   const d=discoveryState.data;
-  const intro=head('Public-Source Pipeline','Lead Discovery','Run and inspect daily company discovery, ICP scoring and contact lookup.');
+  const intro=head('Public-Source Pipeline','Lead Discovery','Research a Monday list of websites, or find companies in funding news. Inspect the evidence, then import qualified leads.');
   if(!d)return intro+`<section class="panel"><h2>Discovery Service</h2><p class="sub">${esc(discoveryState.error||'Loading discovery history…')}</p><div class="hint">Start the local service with <code>python server.py</code>, then open <code>http://localhost:8765</code>.</div></section>`;
   const current=d.runs.find(r=>r.id===d.selected_run);
   const running=d.runs.some(r=>r.status==='running');
@@ -153,16 +156,21 @@ function discoveryView(){
   ${metric('Companies Shortlisted',d.leads.length,'Selected run','building')}
   ${metric('ICP Qualified',qualified,'With a contact record','list')}
   ${metric('Needs Review',d.leads.filter(l=>['fit_review','needs_contact'].includes(l.status)).length,'Fit or contact check','activity')}</div>
+  <section class="panel"><div class="panel-head"><div><h2>Monday List</h2><p>Paste company websites, one per line. Each is researched, scored and, if it qualifies, given a contact.</p></div><span class="tag blue" id="list-count">${listSize(discoveryState.listText)} websites</span></div>
+  <label class="sr-only" for="monday-list">Company websites</label>
+  <textarea class="field list-box" id="monday-list" rows="6" spellcheck="false" autocomplete="off" placeholder="acme.com&#10;https://www.example.io">${esc(discoveryState.listText)}</textarea>
+  <div class="toolbar"><button class="btn primary" data-run="list" ${running||discoveryState.busy||!d.config.gemini?'disabled':''}>Research list</button>
+  <span class="muted">Up to 25 websites. Hunter is only used for confirmed Series A–C fits.</span></div></section>
   <section class="panel"><div class="panel-head"><div><h2>Discovery Runs</h2><p>${esc(d.config.schedule)}</p></div></div>
-  <div class="toolbar"><button class="btn primary" data-run="live" ${running||discoveryState.busy||!d.config.gemini?'disabled':''}>Run Discovery</button>
+  <div class="toolbar"><button class="btn" data-run="live" ${running||discoveryState.busy||!d.config.gemini?'disabled':''}>Find from funding news</button>
   <button class="btn" data-refresh>Refresh</button>
   <label class="sr-only" for="run-select">Select discovery run</label>
-  <select class="field" id="run-select" ${!d.runs.length?'disabled':''}>${d.runs.map(r=>`<option value="${r.id}" ${r.id===d.selected_run?'selected':''}>Run #${r.id} · ${esc(r.started.slice(0,16).replace('T',' '))} · ${esc(r.mode)}</option>`).join('')}</select></div>
+  <select class="field" id="run-select" ${!d.runs.length?'disabled':''}>${d.runs.map(r=>`<option value="${r.id}" ${r.id===d.selected_run?'selected':''}>Run #${r.id} · ${esc(r.started.slice(0,16).replace('T',' '))} · ${runLabel(r)}</option>`).join('')}</select></div>
   <p class="muted">Gemini ${d.config.gemini?'configured':'not configured'} · Hunter ${d.config.hunter?'configured':'not configured'} · Firecrawl ${d.config.firecrawl?'configured':'not configured (JavaScript pages stay unread)'}. Live runs may use provider credits.</p>
-  ${current?`<div class="hint">Run #${current.id} · ${esc(current.status)} · ${esc(current.trigger)} · ${esc(current.mode)}${current.warnings.length?'<ul>'+current.warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':''}</div>`:''}</section>
+  ${current?`<div class="hint">Run #${current.id} · ${esc(current.status)} · ${esc(current.trigger)} · ${runLabel(current)}${current.warnings.length?'<ul>'+current.warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':''}</div>`:''}</section>
   <section class="panel"><div class="panel-head"><div><h2>Daily Lead Records</h2><p>Inspect evidence and import records into the review workspace.</p></div><div class="actions"><span class="tag blue">${d.leads.length} records</span>${qualified?`<button class="btn primary" data-import-qualified>Import ${qualified} qualified</button>`:''}</div></div>
   ${d.leads.length?`<div class="table-wrap"><table><thead><tr><th>Company</th><th>ICP Score</th><th>Status</th><th>Contact</th><th>Details</th></tr></thead><tbody>
-  ${d.leads.map(l=>`<tr><td><b>${esc(l.name)}</b><small>Series ${esc(l.stage)} · ${esc(l.domain||'domain unknown')}</small></td><td>${scoreCell(l)}</td><td>${discoveryTag(l.status)}</td><td>${esc(l.contact||'Unassigned')}<small>${esc(l.role||'')}</small></td><td><button class="link-btn" data-lead="${l.id}">Inspect →</button></td></tr>`).join('')}
+  ${d.leads.map(l=>`<tr><td><b>${esc(l.name)}</b><small>${stageText(l.stage)} · ${esc(l.domain||'domain unknown')}</small></td><td>${scoreCell(l)}</td><td>${discoveryTag(l.status)}</td><td>${esc(l.contact||'Unassigned')}<small>${esc(l.role||'')}</small></td><td><button class="link-btn" data-lead="${l.id}">Inspect →</button></td></tr>`).join('')}
   </tbody></table></div>`:'<div class="empty">No records for this run yet.</div>'}</section>`;
 }
 async function loadDiscovery(run=null){
@@ -182,10 +190,14 @@ async function loadDiscovery(run=null){
   if(view==='discovery')render();
 }
 async function runDiscovery(mode){
-  if(!window.confirm('Run discovery? This uses Gemini, Hunter and Firecrawl credits.'))return;
+  const list=mode==='list';
+  if(list&&!listSize(discoveryState.listText)){notify('Paste at least one company website.');return}
+  if(!window.confirm(list?`Research ${listSize(discoveryState.listText)} websites? This uses Gemini, Firecrawl and Hunter credits.`
+    :'Find companies in funding news? This uses Gemini, Hunter and Firecrawl credits.'))return;
   discoveryState.busy=true;render();
   try{
-    const response=await fetch('/api/discovery/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode})});
+    const body=list?{mode,domains:[discoveryState.listText]}:{mode};
+    const response=await fetch('/api/discovery/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||'Could not start discovery.');
     discoveryState.selected=null;
@@ -204,11 +216,12 @@ function openDiscoveryLead(id){
   selected=null;
   dialog.innerHTML=`<div class="dialog-inner"><div class="dialog-header"><div><div class="eyebrow">Discovery Record</div><h2 id="dialog-title">${esc(lead.name)}</h2></div><button class="close" data-close aria-label="Close">×</button></div>
   <div id="dialog-error" class="form-error" role="alert" hidden></div>
-  <div class="actions">${discoveryTag(lead.status)}<span class="tag blue">Fit ${lead.score}/100</span><span class="tag">Series ${esc(lead.stage)}</span></div>
+  <div class="actions">${discoveryTag(lead.status)}<span class="tag blue">Fit ${lead.score}/100</span><span class="tag">${stageText(lead.stage)}</span>${lead.saas===false?'<span class="tag bad">Not SaaS</span>':''}</div>
   <div class="detail-box"><span class="label">Evidence Summary</span><p>${esc(lead.evidence)}</p></div>
   <span class="label">Contact</span><p>${esc(lead.contact||'No contact found')} · ${esc(lead.role||'Role unconfirmed')}</p><small>${esc(lead.email||'Email unconfirmed')}</small>
   <div class="form-row"><span class="label">Fit Signals</span>${signals.map(([name,max],i)=>`<div class="signal"><span>${name}</span><b>${lead.points[i]}/${max}</b></div>`).join('')}</div>
-  ${(lead.signal_evidence||[]).map(e=>`<div class="detail-box"><b>${esc(e.signal)}</b><p>“${esc(e.quote)}”</p>${sourceLink({label:'Evidence source',url:e.url})}</div>`).join('')}
+  ${lead.stage_quote?`<div class="detail-box"><b>Funding stage · ${esc(stageText(lead.stage))}</b><p>“${esc(lead.stage_quote)}”</p>${sourceLink({label:'Funding source',url:lead.stage_url})}</div>`:''}
+  ${(lead.signal_evidence||[]).map(e=>`<div class="detail-box"><b>${esc(e.signal)}${e.points?` · ${e.points} pts`:''}</b>${e.computed?'':`<p>“${esc(e.quote)}”</p>`}${e.reason?`<p class="muted">${esc(e.reason)}</p>`:''}${sourceLink({label:e.computed?'Page checked':'Evidence source',url:e.url})}</div>`).join('')}
   <div class="form-row"><span class="label">Sources</span><div class="actions">${(lead.sources||[]).map(sourceLink).join('')}</div></div>
   ${lead.research_log?.length?`<details class="record"><summary>Pages fetched (${lead.research_log.length})</summary>${lead.research_log.map(e=>`<div class="signal"><span>${esc(e.url)}</span><span>${esc(fetchLabels[e.method]||e.method)}${e.cached?' · cached':''}${e.needs_js?' · needs JavaScript':''} · ${e.words} words</span></div>`).join('')}</details>`:''}
   <div class="dialog-footer"><button class="btn" data-close>Close</button><button class="btn primary" data-import="${lead.id}">Import to Workspace</button></div></div>`;
@@ -258,7 +271,10 @@ function readUrl(){
   if(!window.location)return;
   const url=new URL(window.location.href), target=url.hash.slice(1);
   if(target==='main-content')return;
+  const previous=view;
   view=views.includes(target)?target:'overview';
+  // Sidebar links change only the hash: fetch fresh runs when arriving on Discovery.
+  if(view==='discovery'&&previous!=='discovery'&&discoveryState.data)loadDiscovery(discoveryState.selected);
   query=['review','qualification'].includes(view)?url.searchParams.get('q')||'':'';
   const status=url.searchParams.get('status');
   filter=view==='qualification'&&Object.hasOwn(labels,status)?status:'all';
@@ -298,7 +314,7 @@ function openCompany(id){
   const locked=['sent','rejected'].includes(c.status);
   dialog.innerHTML=`<div class="dialog-inner"><div class="dialog-header"><div><div class="eyebrow">Company Details</div><h2 id="dialog-title">${esc(c.name)}</h2></div><button class="close" data-close aria-label="Close">×</button></div>
   <div id="dialog-error" class="form-error" role="alert" hidden></div>
-  <div class="actions">${tag(c.status)}<span class="tag blue">Series ${esc(c.stage)}</span></div>
+  <div class="actions">${tag(c.status)}<span class="tag blue">${stageText(c.stage)}</span></div>
   <div class="detail-box"><span class="label">Public evidence</span><p>${esc(c.evidence)}</p><small>${esc(c.source)}</small></div>
   <p><b>${esc(c.contact)}</b> · ${esc(c.role)}</p><small>${esc(c.email)}</small>
   ${locked?'':`<div class="form-row"><label class="label" for="edit-contact">Contact Name</label><input class="field" id="edit-contact" name="contact" autocomplete="off" value="${esc(c.contact)}"></div>
@@ -405,6 +421,10 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   if(e.target.closest('dialog'))dirty=true;
+  if(e.target.id==='monday-list'){
+    discoveryState.listText=e.target.value;
+    document.getElementById('list-count').textContent=listSize(e.target.value)+' websites';
+  }
   if(e.target.id==='search'){
     query=e.target.value;
     updateUrl(true);

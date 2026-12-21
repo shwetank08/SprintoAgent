@@ -318,6 +318,7 @@ tbody tr:hover .company-icon { transform: scale(1.08) rotate(-4deg); }
 .score-track i { display: block; height: 100%; background: linear-gradient(90deg, #6a7cff, #a66bff); }
 
 .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.list-box { width: 100%; min-height: 132px; resize: vertical; line-height: 1.55; margin-bottom: 14px; font: 13px/1.55 ui-monospace, "Cascadia Code", Consolas, monospace; }
 .field {
   border: 1px solid var(--line-strong); border-radius: 11px; color: var(--ink); padding: 10px 12px;
   background: rgba(255, 255, 255, .05); transition: border-color .2s, box-shadow .2s, background-color .2s;

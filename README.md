@@ -20,9 +20,21 @@ If the browser does not open automatically, copy the URL printed in the command 
 
 Copy `.env.example` to `.env` and enter your own `GEMINI_API_KEY` and `HUNTER_API_KEY`. Keep the file local. The service reads it on startup. You can also set these variables in the process environment. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`, the smallest and fastest Gemini model, which keeps test runs inside the free tier. Up to four companies are researched and scored at once, with Gemini calls spaced about 4.5 seconds apart to stay under the free per-minute limit.
 
-Choose **Run Discovery** to start a run, then **Import N qualified** to send its qualified leads to the review queue. Provider calls may use credits. Gemini is required for live extraction and scoring. Hunter is optional, though leads without a resolved contact remain in **Needs Contact**.
+There are two ways to start a run from **Lead Discovery**, then **Import N qualified** sends a run's qualified leads to the review queue.
 
-The live pipeline
+### Monday list
+
+Paste up to 25 company websites into **Monday List**, one per line (full URLs, `www.` and paths are cleaned up), and choose **Research list**. For each website the pipeline
+
+1. Reads the company's own pages with the scraper, and searches Google News for its funding announcements and indexed G2, Indeed, Wellfound and Greenhouse references.
+2. Drops it if its site states SOC 2 or ISO 27001 certification.
+3. Asks Gemini for the company's own name, the six fit signals and its funding stage, each with a quote that must appear word for word in a source.
+4. Drops companies outside Series A–C (seed, Series D or later, public). If the stage cannot be confirmed from a quoted source, the company goes to **Fit Review** marked "Funding stage not confirmed".
+5. Looks up a contact with Hunter only for B2B companies scoring 70 or more with a confirmed Series A–C stage, so unconfirmed companies never use Hunter credits.
+
+### Funding news
+
+**Find from funding news** finds companies instead of being given them. Gemini is required for both kinds of run. Hunter is optional, though leads without a resolved contact remain in **Needs Contact**. Both use provider credits. The news pipeline
 
 1. Reads TechCrunch RSS and Google News RSS searches for Dealroom and Series A–C SaaS funding.
 2. Uses Gemini to select up to 10 distinct companies with source quotes.
@@ -31,6 +43,17 @@ The live pipeline
 5. Looks up eligible contacts using the role hierarchy and stores the result with its evidence and status.
 
 Indexed third-party references may be incomplete. Sites that require login or do not provide readable public pages are skipped. AI judgments and contact matches require human verification. Hunter matches companies to domains by name, so a common name can resolve to the wrong company; check the domain before contacting anyone.
+
+## Scoring
+
+Gemini scores six signals against a written rubric in `discovery.py` (`RUBRIC`). Each signal has fixed tiers, for example 25, 10 or 0 for enterprise buyer pressure, and needs a verbatim quote plus a one-line reason. Code then enforces the rules rather than trusting the model:
+
+- Points without a quote found word for word in a source are set to zero, and any other number is rounded down to the nearest allowed tier.
+- **Certification gap** is not scored by the model: it is 15 when the company's trust or security page was read and makes no SOC 2 or ISO 27001 claim, 7 when other pages were read but no such page exists, and 0 when nothing was read.
+- A company is dropped as already certified when its site uses certification wording, or when Gemini quotes a SOC 2 or ISO 27001 badge or listing from a source.
+- Only B2B SaaS companies can qualify. Hardware, services and consumer products are dropped as "Not SaaS", and never use Hunter credits.
+
+Each lead's details show the points, quote and reason for every signal, so the reviewer can check the score.
 
 ## Scraper
 

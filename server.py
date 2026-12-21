@@ -86,12 +86,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 4096 or self.headers.get_content_type() != "application/json":
+            if not 0 < length <= 16384 or self.headers.get_content_type() != "application/json":
                 raise ValueError("Send a JSON request with a mode.")
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Send a JSON object.")
-            run_id = discovery.start_run(body.get("mode", "live"))
+            run_id = discovery.start_run(body.get("mode", "live"), domains=body.get("domains"))
             self.send_json(202, {"run_id": run_id})
         except (ValueError, json.JSONDecodeError) as error:
             self.send_json(400, {"error": str(error)})
