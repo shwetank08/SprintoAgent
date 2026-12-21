@@ -33,7 +33,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": "Enter a valid run ID."})
             return
         files = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-                 "/styles.css": ("styles.css", "text/css"), "/app.js": ("app.js", "text/javascript")}
+                 "/styles.css": ("styles.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
+                 "/fx.js": ("fx.js", "text/javascript")}
         if url.path in files:
             name, kind = files[url.path]
             self.send_body(200, (discovery.ROOT / name).read_bytes(), kind + "; charset=utf-8")

@@ -3,11 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#17243a">
+  <meta name="theme-color" content="#060a16">
   <title>Sprinto · Growth Workspace</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="cursor-glow" aria-hidden="true"></div>
+  <div class="cursor-ring" aria-hidden="true"></div>
   <a class="skip-link" href="#main-content">Skip to Main Content</a>
   <div class="app">
     <aside class="sidebar" aria-label="Workspace sidebar">
@@ -26,11 +29,12 @@
     </aside>
     <main id="main-content" tabindex="-1">
       <header class="topbar"><div class="crumb">Workspace <span aria-hidden="true">/</span> <b id="crumb">Overview</b></div><span class="demo-pill"><i aria-hidden="true"></i> Demo Workspace</span></header>
-      <div id="content" class="content"></div>
+      <div id="content" class="content enter"></div>
     </main>
   </div>
   <dialog id="review-dialog" aria-labelledby="dialog-title"></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
+  <script src="fx.js"></script>
 </body>
 </html>

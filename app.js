@@ -27,7 +27,7 @@ const seedRows = [
   ['PulseGrid','Dev tools','A',35,[5,5,10,5,5,5],'dropped','Primarily serves individual developers.','Morgan Roy','Founder'],
   ['AcmeCart','Commerce','B',60,[10,5,5,5,5,5],'dropped','Consumer commerce focus with limited enterprise demand.','Dana Roy','CEO']
 ];
-const colors = [['#e7eaff','#4859bd'],['#dff3ed','#197c68'],['#fff0da','#a46515'],['#eee4fa','#7551a8'],['#dff0fb','#276d9e']];
+const colors = [['rgba(124,140,255,.18)','#b7c1ff'],['rgba(63,214,180,.16)','#6ff0cf'],['rgba(255,184,77,.16)','#ffcf85'],['rgba(176,120,255,.18)','#d2b1ff'],['rgba(90,190,255,.16)','#9fdcff']];
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const total = c => c.points.reduce((a,b)=>a+b,0);
 function relatedCorrections(c,logs){
@@ -98,7 +98,7 @@ function table(rows,mode){
 }
 function overview(){
   const n=state.companies.length;
-  const stages=[['Awaiting Review',count('pending'),'#4966e5'],['Fit Review',count('flagged'),'#e6a644'],['Test Sent',count('sent'),'#27a58b'],['Dropped / Rejected',count('dropped')+count('rejected'),'#9ba9bd'],['Qualified',count('qualified'),'#8c68d9']];
+  const stages=[['Awaiting Review',count('pending'),'#6f84ff'],['Fit Review',count('flagged'),'#ffb648'],['Test Sent',count('sent'),'#3fd6b4'],['Dropped / Rejected',count('dropped')+count('rejected'),'#7d89a8'],['Qualified',count('qualified'),'#b07cff']];
   let offset=0;
   const segments=stages.filter(s=>s[1]).map(s=>{const start=offset;offset+=s[1]/n*100;return `${s[2]} ${start}% ${offset}%`}).join(',');
   const pending=state.companies.filter(c=>c.status==='pending');
@@ -106,8 +106,8 @@ function overview(){
   return head('Growth Operations','Outbound Overview','Track prospect fit, draft reviews and learning signals in one workspace.', `<a class="btn primary" href="#review" data-go="review">Open Review Queue ${icon('arrow')}</a>`)+
   `<div class="metrics">${metric('Companies in list',n,'Current sample list','building')}${metric('Awaiting review',pending.length,'Drafts need your decision','list')}${metric('Test sent',count('sent'),'Delivered to test inbox','mail')}${metric('Disagreement',ready?avg()+'/100':'—','Lower is better · '+state.logs.length+' reviews','activity')}</div>
   <div class="overview-grid"><section class="panel"><div class="panel-head"><div><h2>Prospect Pipeline</h2><p>Distribution across the current list</p></div><span class="tag blue">${n} companies</span></div>
-  <div class="pipeline-visual"><div class="donut" role="img" aria-label="Prospect distribution. ${stages.map(s=>s[0]+' '+s[1]).join(', ')}" style="background:${segments?'conic-gradient('+segments+')':'#e7ecf4'}"><div><strong>${n}</strong><span>Total</span></div></div>
-  <div class="legend">${stages.map(s=>`<div class="legend-row"><i class="dot" aria-hidden="true" style="background:${s[2]}"></i>${s[0]}<b>${s[1]}</b></div>`).join('')}</div></div></section>
+  <div class="pipeline-visual"><div class="donut" role="img" aria-label="Prospect distribution. ${stages.map(s=>s[0]+' '+s[1]).join(', ')}" style="background:${segments?'conic-gradient('+segments+')':'rgba(255,255,255,.08)'}"><div><strong>${n}</strong><span>Total</span></div></div>
+  <div class="legend">${stages.map(s=>`<div class="legend-row"><i class="dot" aria-hidden="true" style="background:${s[2]};color:${s[2]}"></i>${s[0]}<b>${s[1]}</b></div>`).join('')}</div></div></section>
   <section class="panel"><div class="panel-head"><div><h2>Review Health</h2><p>Human decisions on drafts</p></div><span class="panel-symbol">${icon('activity')}</span></div>
   ${[['Approved Untouched','approved'],['Edited','edited'],['Rejected','rejected']].map(([label,key])=>{const v=state.logs.filter(l=>l.decision===key).length;const pct=state.logs.length?Math.round(v/state.logs.length*100):0;return `<div class="status-line"><span>${label}</span><b>${pct}%</b></div><div class="progress ${key}"><i style="width:${pct}%"></i></div>`}).join('')}
   <a class="link-btn" href="#feedback" data-go="feedback">Explore Feedback ${icon('arrow')}</a></section></div>
@@ -254,9 +254,18 @@ function readUrl(){
   filter=view==='qualification'&&Object.hasOwn(labels,status)?status:'all';
   render();
 }
+// Animate the page in on navigation only, not on every data refresh.
+function replayEntrance(){
+  const el=document.getElementById('content');
+  if(!el.classList)return;
+  el.classList.remove('enter');void el.offsetWidth;el.classList.add('enter');
+  clearTimeout(replayEntrance.timer);
+  replayEntrance.timer=setTimeout(()=>el.classList.remove('enter'),900);
+}
 function go(v){
   if(!views.includes(v))return;
-  view=v;filter='all';query='';updateUrl();render();window.scrollTo(0,0);
+  view=v;filter='all';query='';updateUrl();
+  replayEntrance();render();window.scrollTo(0,0);
   if(v==='discovery')loadDiscovery(discoveryState.selected);
 }
 const dialog=document.getElementById('review-dialog');
