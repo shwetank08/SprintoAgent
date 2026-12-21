@@ -1,131 +1,325 @@
-import { CalendarClock, Clock3, Database, Inbox, MailCheck, PlugZap, Send } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { AlertTriangle, CalendarCheck, CalendarClock, Clock3, Database, Inbox, Loader2, MailCheck, RefreshCw, Send, Wrench } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { EmptyState, PageHeader, Pill, Section } from '../components/ui';
-import { stageText } from '../lib/format';
-import { useWorkspace } from '../lib/store';
-import { total } from '../lib/workspace';
+import { postJson, useThreads } from '../lib/api';
+import { formatDateTime } from '../lib/format';
+import { useToast } from '../lib/store';
+import type { ReplyIntent, Thread, ThreadStatus } from '../lib/types';
 
-const INTENTS = [
-  { label: 'Interested', tone: 'emerald' },
-  { label: 'Suggests a time', tone: 'emerald' },
-  { label: 'Not now', tone: 'amber' },
-  { label: 'Out of office', tone: 'zinc' },
-  { label: 'Wrong person', tone: 'amber' },
-  { label: 'Not interested', tone: 'rose' },
-  { label: 'No reply', tone: 'zinc' },
-] as const;
+type Tone = 'emerald' | 'amber' | 'rose' | 'zinc' | 'indigo';
 
-const RULES = [
-  { icon: Clock3, label: '30-minute calls' },
-  { icon: CalendarClock, label: 'Weekdays, 10:00–18:00 IST' },
-  { icon: CalendarClock, label: 'Never back to back' },
-];
+const STATUS: Record<ThreadStatus, { label: string; tone: Tone }> = {
+  waiting: { label: 'Waiting for reply', tone: 'zinc' },
+  escalated: { label: 'Needs you', tone: 'amber' },
+  booked: { label: 'Booked', tone: 'emerald' },
+  closed: { label: 'Closed', tone: 'rose' },
+};
+
+const INTENT: Record<ReplyIntent, { label: string; tone: Tone }> = {
+  none: { label: 'No reply yet', tone: 'zinc' },
+  interested: { label: 'Interested', tone: 'emerald' },
+  counter_proposed: { label: 'Counter-proposed', tone: 'amber' },
+  accepted: { label: 'Accepted a time', tone: 'emerald' },
+  not_interested: { label: 'Not interested', tone: 'rose' },
+  out_of_office: { label: 'Out of office', tone: 'zinc' },
+  wrong_person: { label: 'Wrong person', tone: 'amber' },
+  unclear: { label: 'Unclear', tone: 'amber' },
+};
+
+const TOOL_LABEL: Record<string, string> = {
+  send_outreach: 'Send outreach',
+  read_reply: 'Read reply (Gemini)',
+  check_calendar: 'check_calendar',
+  propose_time: 'propose_time',
+  book_meeting: 'book_meeting',
+  update_crm: 'update_crm',
+};
+
+const ist = (iso: string) =>
+  new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(
+    new Date(iso),
+  ) + ' IST';
 
 export function Replies() {
-  const { ws } = useWorkspace();
-  const outbox = ws.companies.filter((c) => c.status === 'sent').reverse();
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const selected = outbox.find((c) => c.id === selectedId) ?? outbox[0];
+  const { data, error, loading, reload } = useThreads();
+  const [params, setParams] = useSearchParams();
+  const threads = data?.threads ?? [];
+  const selected = threads.find((t) => String(t.id) === params.get('thread')) ?? threads[0];
+  const providers = data?.providers;
 
   return (
     <>
-      <PageHeader title="Replies & Booking" description="Reply handling and meeting booking start once Gmail and Calendar are connected." />
-      <div className="grid gap-5 px-5 py-5 lg:px-8 xl:grid-cols-[1fr_320px]">
-        <div className="space-y-5">
-          <Section title="Inbox" aside={<Pill tone="zinc">Gmail not connected</Pill>}>
-            <EmptyState icon={Inbox} title="No replies to show">
-              Nothing has been sent to real recipients yet, so there are no replies. Once Gmail is connected, each reply will be labelled with an intent:
-              <span className="mt-3 flex flex-wrap justify-center gap-1.5">
-                {INTENTS.map((i) => (
-                  <Pill key={i.label} tone={i.tone}>
-                    {i.label}
-                  </Pill>
-                ))}
-              </span>
+      <PageHeader
+        title="Replies & Booking"
+        description="The reply agent reads each answer, checks the calendar, proposes times, books the call and updates the CRM."
+        actions={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Pill tone={providers?.gmail ? 'emerald' : 'zinc'}>{providers?.gmail ? 'Gmail connected' : 'Test outbox'}</Pill>
+            <Pill tone={providers?.calendar ? 'emerald' : 'zinc'}>{providers?.calendar ? 'Google Calendar' : 'Local calendar'}</Pill>
+          </span>
+        }
+      />
+      {error && <p className="px-5 pt-4 text-[13px] text-rose-300 lg:px-8">{error}</p>}
+      {loading && !data ? (
+        <p className="flex items-center gap-2 px-5 py-8 text-muted lg:px-8">
+          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" /> Loading conversations…
+        </p>
+      ) : threads.length === 0 ? (
+        <div className="grid gap-5 px-5 py-5 lg:px-8 xl:grid-cols-[1fr_320px]">
+          <Section title="Conversations">
+            <EmptyState icon={Inbox} title="No conversations yet" action={<Link to="/review" className="btn">Open Review Queue</Link>}>
+              Approving a draft sends it ({providers?.gmail ? 'from your Gmail' : 'to the test outbox'}) and starts a conversation here.
             </EmptyState>
           </Section>
-
-          <Section title="Test Outbox" aside={<span className="num">{outbox.length} approved</span>}>
-            {outbox.length === 0 ? (
-              <EmptyState icon={Send} title="Nothing approved yet" action={<Link to="/review" className="btn">Open Review Queue</Link>}>
-                Drafts you approve in the Review Queue land here instead of being emailed.
-              </EmptyState>
-            ) : (
-              <div className="grid md:grid-cols-[260px_1fr]">
-                <ul className="divide-y divide-line border-b border-line md:border-r md:border-b-0">
-                  {outbox.map((c) => (
-                    <li key={c.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(c.id)}
-                        aria-current={c.id === selected?.id ? 'true' : undefined}
-                        className={`interactive block w-full px-4 py-2.5 text-left ${c.id === selected?.id ? 'bg-white/5' : 'hover:bg-white/3'}`}
-                      >
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="truncate font-medium text-ink">{c.name}</span>
-                          <span className="num text-[11px] text-faint">{total(c)}/100</span>
-                        </span>
-                        <span className="block truncate text-[12px] text-faint">
-                          {c.contact || 'No contact'} · {stageText(c.stage)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {selected && (
-                  <div className="min-w-0 p-4">
-                    <div className="mb-3 space-y-1 text-[12px]">
-                      <div>
-                        <span className="text-faint">To · </span>
-                        <span className="text-ink">{selected.contact || '—'}</span> <span className="num text-faint">&lt;{selected.email || 'no email'}&gt;</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-faint">
-                        <MailCheck className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-                        Delivered to the local test outbox only
-                      </div>
-                    </div>
-                    <pre className="num rounded-md border border-line bg-base p-3 text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted">{selected.sentText}</pre>
-                  </div>
-                )}
-              </div>
-            )}
-          </Section>
+          <Rules data={data} />
         </div>
-
-        <aside className="space-y-5">
-          <Section title="Calendar Availability Rules">
-            <ul className="space-y-2 px-4 py-3">
-              {RULES.map(({ icon: Icon, label }) => (
-                <li key={label} className="flex items-center gap-2 text-[13px] text-muted">
-                  <Icon className="size-4 text-faint" strokeWidth={1.5} aria-hidden="true" />
-                  {label}
+      ) : (
+        <div className="grid gap-5 px-5 py-5 lg:px-8 xl:grid-cols-[280px_1fr_300px]">
+          <Section title="Conversations" aside={<span className="num">{threads.length}</span>}>
+            <ul className="max-h-[70vh] divide-y divide-line overflow-y-auto">
+              {threads.map((t) => (
+                <li key={t.id}>
+                  <button
+                    type="button"
+                    onClick={() => setParams({ thread: String(t.id) }, { replace: true })}
+                    aria-current={t.id === selected?.id ? 'true' : undefined}
+                    className={`interactive block w-full px-4 py-2.5 text-left ${t.id === selected?.id ? 'bg-white/5 shadow-[inset_2px_0_0_var(--color-accent)]' : 'hover:bg-white/3'}`}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="truncate font-medium text-ink">{t.company}</span>
+                      <Pill tone={STATUS[t.status].tone}>{STATUS[t.status].label}</Pill>
+                    </span>
+                    <span className="mt-0.5 block truncate text-[12px] text-faint">
+                      {t.contact || 'No contact'} · {INTENT[t.reply_status]?.label ?? t.reply_status}
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
-            <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">The booking agent must follow these when it proposes times.</p>
           </Section>
-          <Section title="Booking">
-            <dl className="divide-y divide-line text-[13px]">
-              {[
-                { icon: CalendarClock, k: 'Proposed slots', v: 'None — Calendar not connected' },
-                { icon: MailCheck, k: 'Confirmations', v: 'None yet' },
-                { icon: Database, k: 'CRM sync', v: 'Not connected' },
-              ].map(({ icon: Icon, k, v }) => (
-                <div key={k} className="flex items-center gap-2 px-4 py-2.5">
-                  <Icon className="size-4 text-faint" strokeWidth={1.5} aria-hidden="true" />
-                  <dt className="text-muted">{k}</dt>
-                  <dd className="ml-auto text-right text-[12px] text-faint">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <Link to="/settings?tab=integrations" className="interactive flex items-center gap-2 border-t border-line px-4 py-2.5 text-[12px] text-muted hover:text-ink">
-              <PlugZap className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-              View integrations
-            </Link>
-          </Section>
-        </aside>
-      </div>
+          {selected && <ThreadView key={selected.id} thread={selected} gmail={Boolean(providers?.gmail)} onChange={reload} />}
+          <Rules data={data} />
+        </div>
+      )}
     </>
+  );
+}
+
+function ThreadView({ thread, gmail, onChange }: { thread: Thread; gmail: boolean; onChange: () => void }) {
+  const toast = useToast();
+  const [reply, setReply] = useState('');
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => setError(''), [thread.id]);
+  const meeting = thread.meetings.find((m) => m.status === 'booked');
+
+  const act = async (path: string, body: unknown, done: string) => {
+    setWorking(true);
+    setError('');
+    try {
+      await postJson(path, body);
+      setReply('');
+      toast(done);
+      onChange();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'That did not work.');
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return (
+    <div className="min-w-0 space-y-5">
+      {thread.status === 'escalated' && (
+        <div role="alert" className="flex flex-wrap items-start gap-3 rounded-lg border border-amber-400/25 bg-amber-500/10 px-4 py-3">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-300" strokeWidth={1.5} aria-hidden="true" />
+          <div className="min-w-0 flex-1 text-[13px]">
+            <p className="font-medium text-amber-200">Handed to you</p>
+            <p className="text-amber-100/80">{thread.escalation}</p>
+          </div>
+          <button
+            type="button"
+            className="btn"
+            disabled={working}
+            onClick={() => act(`/api/threads/${thread.id}/resume`, {}, 'The agent will handle the next reply again.')}
+          >
+            Mark Handled
+          </button>
+        </div>
+      )}
+
+      <Section
+        title={
+          <span className="flex items-center gap-2">
+            {thread.company}
+            <Pill tone={STATUS[thread.status].tone}>{STATUS[thread.status].label}</Pill>
+          </span>
+        }
+        aside={<span className="num">{thread.contact ? `${thread.contact} <${thread.email}>` : 'No contact'}</span>}
+      >
+        <dl className="grid grid-cols-2 gap-px border-b border-line bg-line text-[12px] md:grid-cols-3">
+          {[
+            ['reply_status', INTENT[thread.reply_status]?.label ?? thread.reply_status],
+            ['calendar_checked', thread.calendar_checked ? 'Yes, fresh' : 'No (re-check before proposing)'],
+            ['times_proposed', thread.times_proposed.length ? `${thread.times_proposed.length} times` : 'None yet'],
+            ['reply_round', `${thread.reply_round} of 3`],
+            ['meeting_status', thread.meeting_status],
+            ['crm_logged', thread.crm_logged ? 'Up to date' : 'Behind: retried next run'],
+          ].map(([k, v]) => (
+            <div key={k} className="bg-surface px-4 py-2">
+              <dt className="num text-[11px] text-faint">{k}</dt>
+              <dd className="truncate text-ink">{v}</dd>
+            </div>
+          ))}
+        </dl>
+
+        {meeting && (
+          <div className="flex items-center gap-2 border-b border-line bg-emerald-500/8 px-4 py-2.5 text-[13px] text-emerald-200">
+            <CalendarCheck className="size-4" strokeWidth={1.5} aria-hidden="true" />
+            Call booked for {ist(meeting.start)}
+            <span className="num ml-auto text-[11px] text-emerald-200/60">{meeting.event_id}</span>
+          </div>
+        )}
+
+        <ol className="space-y-3 p-4">
+          {thread.messages.map((m) => (
+            <li key={m.id} className={`flex ${m.direction === 'in' ? 'justify-start' : 'justify-end'}`}>
+              <div className={`max-w-[85%] rounded-lg border px-3.5 py-2.5 ${m.direction === 'in' ? 'border-line bg-surface-2' : 'border-accent/25 bg-accent-soft'}`}>
+                <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-faint">
+                  <span className="font-medium text-muted">{m.direction === 'in' ? thread.contact || 'Prospect' : 'Growth Lead'}</span>
+                  {m.direction === 'in' && m.intent && <Pill tone={INTENT[m.intent]?.tone}>{INTENT[m.intent]?.label ?? m.intent}</Pill>}
+                  {m.direction === 'out' && <span>{thread.provider === 'gmail' ? 'via Gmail' : 'test outbox'}</span>}
+                  <span className="num ml-auto">{formatDateTime(m.created)}</span>
+                </div>
+                <p className="text-[13px] leading-relaxed whitespace-pre-wrap text-ink">{m.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        {(thread.status === 'waiting' || thread.status === 'escalated') && (
+          <form
+            className="space-y-2 border-t border-line p-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              act(`/api/threads/${thread.id}/reply`, { text: reply }, 'The agent read the reply and acted on it.');
+            }}
+          >
+            <label htmlFor="reply" className="label">
+              {gmail ? 'Replies arrive from Gmail every 5 minutes. To add one by hand, paste it here' : "Paste the prospect's reply"}
+            </label>
+            <textarea
+              id="reply"
+              name="reply"
+              rows={4}
+              value={reply}
+              onChange={(e) => setReply(e.target.value)}
+              placeholder="e.g. Thanks — Tuesday works, or could we do Thursday afternoon?…"
+              className="field w-full resize-y"
+              autoComplete="off"
+            />
+            {error && (
+              <p role="alert" className="text-[12px] text-rose-300">
+                {error}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="submit" className="btn btn-primary" disabled={working || !reply.trim()}>
+                {working ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" /> : <Send className="size-3.5" strokeWidth={1.5} aria-hidden="true" />}
+                Run Agent on Reply
+              </button>
+              {gmail && (
+                <button type="button" className="btn" disabled={working} onClick={() => act('/api/agent/poll', {}, 'Checked Gmail for new replies.')}>
+                  <RefreshCw className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> Check Gmail Now
+                </button>
+              )}
+              {thread.status === 'escalated' && <span className="text-[12px] text-faint">Escalated threads store replies without acting until marked handled.</span>}
+            </div>
+          </form>
+        )}
+      </Section>
+
+      {thread.proposals.length > 0 && (
+        <Section title="Times Offered">
+          <ul className="divide-y divide-line">
+            {thread.proposals.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 px-4 py-2 text-[13px]">
+                <span className="num w-16 text-[11px] text-faint">Round {p.round}</span>
+                <span className={p.status === 'superseded' ? 'text-faint line-through' : 'text-ink'}>{ist(p.start)}</span>
+                <Pill tone={p.status === 'accepted' ? 'emerald' : p.status === 'offered' ? 'indigo' : 'zinc'}>{p.status}</Pill>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Section title="Tool Attempts" aside="Retry log">
+          <ul className="max-h-72 divide-y divide-line overflow-y-auto">
+            {thread.tool_attempts.map((a) => (
+              <li key={a.id} className="flex items-start gap-2 px-4 py-2 text-[12px]">
+                <Wrench className="mt-0.5 size-3.5 shrink-0 text-faint" strokeWidth={1.5} aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="num text-ink">{TOOL_LABEL[a.tool] ?? a.tool}</span>
+                  <span className="text-faint"> · try {a.attempt}</span>
+                  {a.error && <span className="block truncate text-faint">{a.error}</span>}
+                </span>
+                <Pill tone={a.outcome === 'ok' ? 'emerald' : a.outcome === 'transient' ? 'amber' : 'rose'}>{a.outcome}</Pill>
+              </li>
+            ))}
+          </ul>
+        </Section>
+        <Section title="CRM Log" aside={<Database className="size-3.5" strokeWidth={1.5} aria-hidden="true" />}>
+          <ul className="max-h-72 divide-y divide-line overflow-y-auto">
+            {thread.crm_log.map((c) => (
+              <li key={c.id} className="flex items-center gap-2 px-4 py-2 text-[12px]">
+                <span className="min-w-0 flex-1 truncate text-ink">{c.event}</span>
+                <Pill tone={c.status === 'logged' ? 'emerald' : 'amber'}>{c.status}</Pill>
+              </li>
+            ))}
+            {thread.crm_log.length === 0 && <li className="px-4 py-3 text-[12px] text-faint">Nothing recorded yet.</li>}
+          </ul>
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+function Rules({ data }: { data: ReturnType<typeof useThreads>['data'] }) {
+  const rules = data?.rules;
+  return (
+    <aside className="space-y-5">
+      <Section title="Booking Rules">
+        <ul className="space-y-2 px-4 py-3">
+          {[
+            { icon: Clock3, label: `${rules?.meeting_minutes ?? 30}-minute calls` },
+            { icon: CalendarClock, label: `${rules?.days ?? 'Monday–Friday'}, ${rules?.hours ?? '10:00–18:00 IST'}` },
+            { icon: CalendarClock, label: `Never back to back (${rules?.gap_minutes ?? 30} min gap)` },
+            { icon: MailCheck, label: `Person takes over after ${rules?.max_rounds ?? 3} rounds` },
+          ].map(({ icon: Icon, label }) => (
+            <li key={label} className="flex items-center gap-2 text-[13px] text-muted">
+              <Icon className="size-4 text-faint" strokeWidth={1.5} aria-hidden="true" />
+              {label}
+            </li>
+          ))}
+        </ul>
+      </Section>
+      {rules && (
+        <Section title="Retry Table" aside="Attempts">
+          <ul className="divide-y divide-line">
+            {Object.entries(rules.retries).map(([tool, n]) => (
+              <li key={tool} className="flex items-center justify-between px-4 py-1.5 text-[12px]">
+                <span className="num text-muted">{TOOL_LABEL[tool] ?? tool}</span>
+                <span className="num text-ink">{n}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">
+            Time-outs and rate limits are retried; refused access is not. A failed calendar check stops the agent; a failed CRM write is retried later.
+          </p>
+        </Section>
+      )}
+    </aside>
   );
 }

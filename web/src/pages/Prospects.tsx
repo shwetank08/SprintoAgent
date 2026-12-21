@@ -85,10 +85,14 @@ export function Prospects() {
             type="button"
             className="btn btn-primary"
             disabled={importable.length === 0}
-            onClick={() => {
-              const added = importLeads(importable);
-              toast(added ? `Imported ${added} qualified compan${added > 1 ? 'ies' : 'y'} into the review queue.` : 'No new qualified companies.');
-              if (added) navigate('/review');
+            onClick={async () => {
+              try {
+                const added = await importLeads(importable);
+                toast(added ? `Imported ${added} qualified compan${added > 1 ? 'ies' : 'y'} into the review queue.` : 'No new qualified companies.');
+                if (added) navigate('/review');
+              } catch (e) {
+                toast(e instanceof Error ? e.message : 'The import failed.');
+              }
             }}
           >
             <Download className="size-3.5" strokeWidth={1.5} aria-hidden="true" />

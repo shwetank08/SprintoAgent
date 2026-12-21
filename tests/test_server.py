@@ -11,7 +11,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import discovery
+import reply_agent
 import server
+import store
 from server import Handler
 
 
@@ -26,6 +28,8 @@ class ServerTests(unittest.TestCase):
         self.path = patch.object(discovery, "DB_PATH", Path(self.temp.name) / "test.sqlite3")
         self.path.start()
         discovery.init_db()
+        store.init()
+        server._agent.clear()
         # A stand-in for the React build, so these tests don't need npm.
         self.dist = Path(self.temp.name) / "dist"
         (self.dist / "assets").mkdir(parents=True)
@@ -130,6 +134,39 @@ class ServerTests(unittest.TestCase):
         status, body = self.request("GET", "/api/leads")
         leads = json.loads(body)["leads"]
         self.assertEqual([(l["name"], l["run_id"]) for l in leads], [("Acme", run_id)])
+
+    def test_review_and_reply_flow_through_the_api(self):
+        with discovery.connect() as db:
+            run_id = db.execute("INSERT INTO runs (started, mode, trigger, status) VALUES (?,?,?,?)",
+                                ("2026-12-21T09:00:00+05:30", "list", "manual", "completed")).lastrowid
+            lead = {"name": "Acme", "domain": "acme.com", "stage": "B", "status": "qualified", "points": [25, 25, 20],
+                    "score": 70, "evidence": "Acme sells to banks.", "contact": "Jane Doe", "role": "CTO",
+                    "email": "jane@acme.com"}
+            lead_id = db.execute("INSERT INTO leads (run_id, domain, payload) VALUES (?,?,?)",
+                                 (run_id, "acme.com", json.dumps(lead))).lastrowid
+        status, body = self.request("POST", "/api/workspace/import", json.dumps({"lead_ids": [lead_id, 999]}))
+        company = json.loads(body)["workspace"]["companies"][0]
+        self.assertEqual((status, company["status"]), (200, "pending"))
+        status, body = self.request("POST", "/api/workspace/decide",
+                                    json.dumps({"id": company["id"], "kind": "edited", "text": company["draft"] + "!", "reason": ""}))
+        self.assertEqual((status, json.loads(body)["field"]), (400, "reason"))
+        status, body = self.request("POST", "/api/workspace/decide",
+                                    json.dumps({"id": company["id"], "kind": "approved", "text": company["draft"], "reason": ""}))
+        result = json.loads(body)
+        self.assertEqual((status, result["kind"], result["thread"]["provider"]), (200, "approved", "local"))
+        server._agent[:] = [reply_agent.ReplyAgent(classify=lambda *a: {"intent": "interested", "option": 0,
+                                                                          "requested_time": ""}, sleep=lambda s: None)]
+        thread_id = result["thread"]["id"]
+        status, body = self.request("POST", f"/api/threads/{thread_id}/reply", json.dumps({"text": "Happy to talk"}))
+        thread = json.loads(body)["thread"]
+        self.assertEqual((status, thread["reply_status"], thread["reply_round"]), (200, "interested", 1))
+        self.assertEqual(len(thread["times_proposed"]), 3)
+        status, body = self.request("GET", "/api/threads")
+        data = json.loads(body)
+        self.assertEqual(data["rules"]["retries"]["check_calendar"], 3)
+        self.assertFalse(data["providers"]["gmail"])
+        status, _ = self.request("POST", "/api/threads/999/reply", json.dumps({"text": "hi"}))
+        self.assertEqual(status, 404)
 
     def test_list_run_rejects_bad_websites(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}):

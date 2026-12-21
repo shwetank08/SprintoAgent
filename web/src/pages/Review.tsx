@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EvidencePanel } from '../components/EvidencePanel';
 import { EmptyState, Kbd, PageHeader, Pill, ScoreBar } from '../components/ui';
+import { useSettings } from '../lib/api';
 import { companyStatus, stageText } from '../lib/format';
 import { useToast, useWorkspace } from '../lib/store';
 import type { Company, Decision } from '../lib/types';
@@ -22,6 +23,9 @@ const isTyping = (el: EventTarget | null) => el instanceof HTMLElement && (el.is
 
 export function Review() {
   const { ws, decideDraft } = useWorkspace();
+  const { data: settings } = useSettings();
+  const gmail = Boolean(settings?.providers.gmail);
+  const [busy, setBusy] = useState(false);
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const queue = useMemo(() => ws.companies.filter((c) => c.status === 'pending').sort((a, b) => total(b) - total(a)), [ws.companies]);
@@ -67,7 +71,7 @@ export function Review() {
   );
 
   const submit = useCallback(
-    (kind: Decision) => {
+    async (kind: Decision) => {
       if (!selected || selected.status !== 'pending') return;
       const why = kind === 'rejected' ? [rejectReason, reason].filter(Boolean).join(' — ') : reason;
       if (kind === 'rejected' && !rejectReason) {
@@ -75,7 +79,10 @@ export function Review() {
         rejectSelect.current?.focus();
         return;
       }
-      const result = decideDraft(selected.id, kind, draft, why);
+      if (busy) return;
+      setBusy(true);
+      const result = await decideDraft(selected.id, kind, draft, why);
+      setBusy(false);
       if (!result.ok) {
         setError({ message: result.error, field: result.field });
         (result.field === 'reason' ? reasonInput : editor).current?.focus();
@@ -83,15 +90,18 @@ export function Review() {
       }
       const next = queue.filter((c) => c.id !== selected.id)[0];
       setParams(next ? { id: String(next.id) } : {}, { replace: true });
+      const where = result.thread?.provider === 'gmail' ? 'sent it from Gmail' : 'put it in the test outbox';
       toast(
         result.kind === 'rejected'
           ? `Rejected ${selected.name}. Recorded for the feedback loop.`
-          : result.kind === 'edited'
-            ? `Saved your edit to ${selected.name} as a correction pair and approved it to the test outbox.`
-            : `Approved ${selected.name} to the test outbox.`,
+          : result.thread?.status === 'escalated'
+            ? `Approved ${selected.name}, but the email was not sent: ${result.thread.escalation}`
+            : result.kind === 'edited'
+              ? `Saved your edit to ${selected.name} as a correction pair and ${where}. The reply agent takes it from here.`
+              : `Approved ${selected.name} and ${where}. The reply agent takes it from here.`,
       );
     },
-    [selected, rejectReason, reason, decideDraft, draft, queue, setParams, toast],
+    [selected, rejectReason, reason, decideDraft, draft, queue, setParams, toast, busy],
   );
 
   // Keyboard: J/K or arrows move, A approves, E edits. Ignored while typing.
@@ -123,7 +133,12 @@ export function Review() {
     return () => window.removeEventListener('keydown', onKey);
   }, [queue, selected?.id, select, submit]);
 
-  const related = selected ? relatedCorrections(selected, ws.logs) : [];
+  // Corrections recorded when the draft was written; older drafts fall back to matching them now.
+  const related = !selected
+    ? []
+    : selected.guidedBy?.length
+      ? ws.logs.filter((l) => selected.guidedBy!.includes(l.id))
+      : relatedCorrections(selected, ws.logs);
   const locked = selected?.status !== 'pending';
 
   return (
@@ -216,7 +231,10 @@ export function Review() {
                 <div className="space-y-4 px-5 py-4">
                   <div className="card divide-y divide-line text-[13px]">
                     <Field label="From">
-                      Growth Lead <span className="text-faint">· Gmail not connected: approval delivers to the test outbox</span>
+                      Growth Lead{' '}
+                      <span className="text-faint">
+                        {gmail ? '· sent from your Gmail' : '· Gmail not connected: approval delivers to the test outbox'}
+                      </span>
                     </Field>
                     <Field label="To">
                       {selected.contact ? (
@@ -313,11 +331,11 @@ export function Review() {
                         </p>
                       )}
                       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-                        <button type="button" className="btn btn-primary" onClick={() => submit('approved')} disabled={dirty}>
+                        <button type="button" className="btn btn-primary" onClick={() => submit('approved')} disabled={dirty || busy}>
                           <Check className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-                          Approve to Test Outbox
+                          {gmail ? 'Approve & Send via Gmail' : 'Approve to Test Outbox'}
                         </button>
-                        <button type="button" className="btn" onClick={() => submit('edited')} disabled={!dirty}>
+                        <button type="button" className="btn" onClick={() => submit('edited')} disabled={!dirty || busy}>
                           <PencilLine className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
                           Save Edit & Train AI
                         </button>
@@ -335,7 +353,7 @@ export function Review() {
                       <p className="text-[12px] text-faint">
                         {dirty
                           ? 'You changed the draft: saving stores the AI draft, your final text and the reason as a correction pair.'
-                          : 'Approving unchanged text records a disagreement score of 0. Sending through Gmail is not connected yet.'}
+                          : `Approving unchanged text records a disagreement score of 0${gmail ? ' and sends it from your Gmail.' : '. It goes to the test outbox until Gmail is connected.'}`}
                       </p>
                     </>
                   )}

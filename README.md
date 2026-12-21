@@ -4,11 +4,12 @@ A local workspace for Sprinto's Growth Lead: research and qualify B2B SaaS prosp
 
 ## Start
 
-On Windows, double-click **Start Dashboard.cmd**. The first time, it builds the web app (this needs [Node.js](https://nodejs.org) 20 or newer), then starts the server and opens your browser. Keep the command window open while you use it.
+On Windows, double-click **Start Dashboard.cmd**. The first time, it installs the Python packages and builds the web app (this needs [Node.js](https://nodejs.org) 20 or newer), then starts the server and opens your browser. Keep the command window open while you use it.
 
 Or run it yourself, with Python 3.10+ and Node.js:
 
 ```powershell
+python -m pip install -r requirements.txt
 npm --prefix web install
 npm --prefix web run build
 python server.py
@@ -25,7 +26,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). All data is real: ther
 | `/prospects` | Prospects: every researched company, sortable and filterable, plus the controls to start a run |
 | `/prospects/:id` | One company's stage, ICP score and decision-maker rubrics, the page-by-page research trace, and the cleaned text the scorer read |
 | `/learning` | Feedback Loop: disagreement over time, the correction-pair library and a word-level diff of each edit |
-| `/replies` | Replies & Booking: the test outbox and the booking rules; reply handling waits on Gmail and Calendar |
+| `/replies` | Replies & Booking: each conversation the reply agent handles, its state, the times offered, the booking, the CRM log and every tool attempt |
 | `/settings` | The rubrics, ladder, scraping guardrails, integrations and schedule the server actually runs with (read-only) |
 
 ### Web app development
@@ -97,9 +98,31 @@ Set `DISCOVERY_MODE=live` in `.env` to opt into scheduled live calls. While the 
 
 ## Data and review
 
-Discovery runs and lead snapshots are stored in `data/growth.sqlite3`. Select a run to inspect its records and evidence. Import a lead into the existing qualification and draft-review workspace. Imported records and review decisions are stored in browser local storage as separate copies. The workspace starts empty and fills only with leads you import, so every company, contact and feedback metric comes from real runs and your own decisions.
+Everything is stored in one SQLite file, `data/growth.sqlite3`: discovery runs and research snapshots, and the review workspace (companies, contacts, drafts, review decisions). Review decisions are the training data for the feedback loop, so they are kept on the server rather than in the browser. A workspace kept in the browser by earlier versions is copied to the server once, the first time the dashboard loads, and the browser copy is kept as a backup under `sprinto-growth-workspace-v3-copied-to-server`.
 
-Sending is not connected yet: approved drafts go to the local **test outbox** (on the Replies page), not to real recipients. This project does not send email or update a CRM or calendar.
+The full table design is in [docs/reply-agent-design.md](docs/reply-agent-design.md#database-design).
+
+## Reply and booking agent
+
+After you approve a draft, the reply agent ([reply_agent.py](reply_agent.py), built with LangGraph) takes over the conversation. Its design, the five decisions (tools, state, edges, retry table, framework) and the database are written up in **[docs/reply-agent-design.md](docs/reply-agent-design.md)**. Print the graph the code actually builds with `python reply_agent.py`.
+
+- **Tools:** `check_calendar`, `propose_time` (sends email), `book_meeting`, `update_crm`. Reading the reply is done by Gemini Flash-Lite.
+- **Booking rules:** 30-minute calls, weekdays 10:00–18:00 IST, never back to back (30 minutes free on each side), up to 3 times per email, a person takes over after 3 rounds.
+- **Safety:** an email is never sent twice for the same step, a time is only booked if it was offered and is still free, and anything the agent cannot handle safely is handed to you on the Replies page.
+- **Memory:** LangGraph saves each conversation's state in the same SQLite file, so a thread can wait days for a reply and resume.
+
+Without Google connected, approved emails go to the local **test outbox**, you paste replies in on the Replies page, and the calendar only knows meetings booked here. The CRM is the `crm_log` table until a CRM is chosen (the case does not name one).
+
+### Connect Gmail and Calendar
+
+1. In [Google Cloud Console](https://console.cloud.google.com), create a project.
+2. Under **APIs & Services → Library**, enable the **Gmail API** and the **Google Calendar API**.
+3. Under **Google Auth Platform**, set up the consent screen as **External** and add your own Google account as a **test user**.
+4. Under **Clients**, create an **OAuth client** of type **Desktop app**, download its JSON and save it as `data/google_client.json` (the `data/` folder is git-ignored).
+5. Run `python adapters.py connect`, sign in and allow access. The token is saved to `data/google_token.json`.
+6. Restart the server. Approvals now send from your Gmail, replies are read every 5 minutes, and free/busy and bookings use your calendar.
+
+The agent asks only for: sending email, reading mail (to find replies in the threads it started), creating events and reading free/busy times. While the Google app is in **Testing** status, Google expires the sign-in after 7 days: run `python adapters.py connect` again when that happens. `python adapters.py` shows the current status and `python adapters.py disconnect` goes back to the test outbox.
 
 ## Design
 
@@ -112,7 +135,7 @@ python -m unittest discover -s tests -p "test_*.py" -v
 npm --prefix web test
 ```
 
-Python tests cover run storage, removal of old demo runs, scheduled-run deduplication, role selection, evidence checks and the live pipeline with mocked providers. The web tests cover the review workspace logic (disagreement scores, drafting from past corrections, routing, import, decisions, saved data), website cleaning and the word diff.
+Python tests cover run storage, scheduled-run deduplication, role selection, evidence checks, the live pipeline with mocked providers, the review workspace (import, drafting from past corrections, decisions, the one-time browser copy) and the reply agent: every edge in the graph, the slot rules, the retry table, escalation, restart from a checkpoint, and the Gmail and Calendar adapters against stand-in Google services. The web tests cover disagreement scores, weekly grouping, website cleaning and the word diff.
 
 ## Provider references
 

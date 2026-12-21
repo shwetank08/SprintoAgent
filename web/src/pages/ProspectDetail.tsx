@@ -58,10 +58,14 @@ export function ProspectDetail() {
               type="button"
               className="btn"
               disabled={imported}
-              onClick={() => {
-                importLeads([lead]);
-                toast(`Imported ${lead.name} into the workspace.`);
-                if (lead.status === 'qualified') navigate('/review');
+              onClick={async () => {
+                try {
+                  await importLeads([lead]);
+                  toast(`Imported ${lead.name} into the workspace.`);
+                  if (lead.status === 'qualified') navigate('/review');
+                } catch (e) {
+                  toast(e instanceof Error ? e.message : 'The import failed.');
+                }
               }}
             >
               {imported ? <Check className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> : <Download className="size-3.5" strokeWidth={1.5} aria-hidden="true" />}

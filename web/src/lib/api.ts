@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CachedPage, DiscoverySnapshot, Lead, Settings } from './types';
+import type { CachedPage, DiscoverySnapshot, Lead, Settings, ThreadsResponse } from './types';
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { headers: { Accept: 'application/json' } });
@@ -7,6 +7,29 @@ async function getJson<T>(url: string): Promise<T> {
   if (!response.ok) throw new Error((data as { error?: string }).error || `Request failed (${response.status}).`);
   return data as T;
 }
+
+export class ApiError extends Error {
+  constructor(message: string, readonly field?: string) {
+    super(message);
+  }
+}
+
+/** POST JSON; errors carry the server's message and, for review decisions, which field to fix. */
+export async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const { error, field } = data as { error?: string; field?: string };
+    throw new ApiError(error || `Request failed (${response.status}).`, field);
+  }
+  return data as T;
+}
+
+export const fetchJson = getJson;
 
 type Remote<T> = { data: T | null; error: string; loading: boolean; reload: () => void };
 
@@ -84,3 +107,6 @@ export function latestPerCompany(leads: Lead[]): Lead[] {
     return true;
   });
 }
+
+/** Conversations the reply agent is handling, refreshed every 15 s so Gmail replies show up. */
+export const useThreads = () => useRemote<ThreadsResponse>('/api/threads', 15000, () => true);

@@ -1,20 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { diffStats, diffWords } from './diff';
 import { cleanDomains, listSize, stageText, weekLabel } from './format';
-import type { Lead, ReviewLog, Workspace } from './types';
+import type { Lead, ReviewLog } from './types';
 import {
-  addLead,
   averageDisagreement,
   changePercent,
-  decide,
   disagreement,
   disagreementSeries,
-  draftFor,
   emptyWorkspace,
   inWorkspace,
   loadWorkspace,
   relatedCorrections,
-  route,
   STORAGE_KEY,
   weekKey,
   weeklyScores,
@@ -73,56 +69,21 @@ describe('disagreement', () => {
   });
 });
 
-describe('drafting', () => {
-  it('greets the contact, or "there" when none is known', () => {
-    expect(draftFor(lead())).toMatch(/^Hi Muhannad,/);
-    expect(draftFor(lead({ contact: '' }))).toMatch(/^Hi there,/);
-  });
-
-  it('uses related corrections from the same segment and stage', () => {
-    const logs = [log({ reason: 'Use a sharper opening hook and a short CTA' })];
+// Drafting, importing and decisions moved to the server: see tests/test_reply_agent.py (StoreTests).
+describe('workspace helpers', () => {
+  it('finds related corrections from the same segment and stage only', () => {
+    const logs: ReviewLog[] = [log({ decision: 'edited', reason: 'Stronger opening hook' })];
     expect(relatedCorrections(lead(), logs)).toHaveLength(1);
     expect(relatedCorrections(lead({ stage: 'A' }), logs)).toHaveLength(0);
-    const draft = draftFor(lead(), logs);
-    expect(draft).toContain('recent signal stood out');
-    expect(draft).toContain('15-minute');
-  });
-});
-
-describe('workspace flow', () => {
-  it('imports qualified leads as drafts and blocks duplicates', () => {
-    const ws = addLead(emptyWorkspace(), lead());
-    expect(ws.companies[0]).toMatchObject({ id: 1, status: 'pending', contact: 'Muhannad Tobal' });
-    expect(ws.companies[0].draft).toMatch(/^Hi Muhannad/);
-    expect(inWorkspace(ws, { name: 'invoiceq', domain: 'other.com' })).toBe(true);
-    expect(addLead(ws, lead({ name: 'Fit', domain: 'fit.io', status: 'fit_review' })).companies[1].status).toBe('flagged');
   });
 
-  it('records approvals, turns changed approvals into edits and requires reasons', () => {
-    let ws: Workspace = addLead(emptyWorkspace(), lead());
-    const draft = ws.companies[0].draft;
-    const missing = decide(ws, 1, 'approved', draft + ' Thanks!', '');
-    expect(missing).toMatchObject({ ok: false, field: 'reason' });
-    const edited = decide(ws, 1, 'approved', draft + ' Thanks!', 'Warmer sign-off');
-    expect(edited.ok && edited.kind).toBe('edited');
-    if (!edited.ok) throw new Error('expected edit');
-    ws = edited.ws;
-    expect(ws.companies[0].status).toBe('sent');
-    expect(ws.logs[0].score).toBeGreaterThan(0);
-    expect(decide(ws, 1, 'approved', draft, '')).toMatchObject({ ok: false });   // already decided
+  it('spots companies already in the workspace by domain or name', () => {
+    const ws = { companies: [{ ...lead(), id: 1, status: 'pending', contact: '', role: '', email: '', draft: '', sentText: '' }], logs: [] };
+    expect(inWorkspace(ws as never, { name: 'invoiceq', domain: 'other.com' })).toBe(true);
+    expect(inWorkspace(ws as never, { name: 'Other', domain: 'other.com' })).toBe(false);
   });
 
-  it('rejects with a reason and routes by score and role', () => {
-    const ws = addLead(emptyWorkspace(), lead());
-    const rejected = decide(ws, 1, 'rejected', '', 'Already a customer');
-    expect(rejected.ok && rejected.ws.companies[0].status).toBe('rejected');
-    expect(route({ b2b: true, points: [25, 25, 15, 15, 0, 0], role: 'CTO', size: 120 })).toBe('pending');
-    expect(route({ b2b: true, points: [25, 25, 15, 15, 0, 0], role: 'Sales lead', size: 120 })).toBe('flagged');
-    expect(route({ b2b: true, points: [10, 10, 7, 7, 5, 0], role: 'CTO', size: 120 })).toBe('dropped');
-    expect(route({ b2b: false, points: [25, 25, 15, 15, 10, 10], role: 'CTO', size: 120 })).toBe('dropped');
-  });
-
-  it('loads the same storage key as before and survives bad data', () => {
+  it('reads the old browser workspace once for migration and survives bad data', () => {
     const store = { [STORAGE_KEY]: JSON.stringify({ companies: [{ id: 3 }], logs: [] }) } as Record<string, string>;
     expect(loadWorkspace({ getItem: (k) => store[k] ?? null }).companies).toHaveLength(1);
     expect(loadWorkspace({ getItem: () => '{broken' })).toEqual(emptyWorkspace());

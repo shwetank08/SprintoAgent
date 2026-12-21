@@ -1,5 +1,6 @@
-// Review workspace logic, ported unchanged from the previous dashboard so stored data and scores match.
-import type { Company, CompanyStatus, Decision, Lead, ReviewLog, Stage, Workspace } from './types';
+// Display helpers for the review workspace. Decisions, imports and drafting run on the server (store.py),
+// which keeps the workspace in SQLite; these only read it.
+import type { Lead, ReviewLog, Stage, Workspace } from './types';
 
 export const SIGNALS: [string, number][] = [
   ['Enterprise buyer pressure', 25],
@@ -10,7 +11,8 @@ export const SIGNALS: [string, number][] = [
   ['Cloud-native stack', 10],
 ];
 
-export const STORAGE_KEY = 'sprinto-growth-workspace-v3'; // v3: real leads only, no sample companies
+/** Where earlier versions kept the workspace in the browser. Read once, to copy it to the server. */
+export const STORAGE_KEY = 'sprinto-growth-workspace-v3';
 
 export const total = (c: { points: number[] }) => (c.points ?? []).reduce((a, b) => a + b, 0);
 
@@ -24,14 +26,6 @@ export function loadWorkspace(storage: Pick<Storage, 'getItem'> | undefined = gl
     /* unreadable storage: start empty */
   }
   return emptyWorkspace();
-}
-
-export function saveWorkspace(ws: Workspace, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage) {
-  try {
-    storage?.setItem(STORAGE_KEY, JSON.stringify(ws));
-  } catch {
-    /* storage full or blocked: keep working in memory */
-  }
 }
 
 // ---------------------------------------------------------------- disagreement (0 untouched … 100 rejected)
@@ -127,93 +121,7 @@ export function relatedCorrections(c: { evidence: string; segment?: string; stag
     .map((x) => x.log);
 }
 
-export function draftFor(c: { evidence: string; contact?: string; segment?: string; stage: Stage }, logs: ReviewLog[] = []) {
-  const guidance = relatedCorrections(c, logs).map((l) => l.reason.toLowerCase()).join(' ');
-  const fact = c.evidence.replace(/\.$/, '');
-  const opening =
-    guidance.includes('opening') || guidance.includes('hook')
-      ? `Your team’s recent signal stood out: ${fact}.`
-      : `I noticed this about your team: ${fact}.`;
-  const ask =
-    guidance.includes('short') || guidance.includes('cta')
-      ? 'Open to a 15-minute conversation?'
-      : 'Would a short conversation about your current approach be useful?';
-  const name = (c.contact || '').split(' ')[0] || 'there';
-  return `Hi ${name},\n\n${opening} That can make gathering audit evidence a time-consuming process.\n\nSprinto helps SaaS teams organize compliance workflows. ${ask}\n\nBest,\nSprinto Growth`;
-}
-
-// ---------------------------------------------------------------- routing and import
-
-export function roleFits(c: { role: string; size?: number }) {
-  const r = c.role.toLowerCase();
-  return (c.size ?? 0) < 50
-    ? /\bcto\b|chief technology officer|founder|\bceo\b|chief executive officer/.test(r)
-    : /head of security|\bciso\b|head of compliance|head of it|director of infrastructure|\bcto\b|chief technology officer|vp engineering|vp of engineering|founder|\bceo\b|chief executive officer/.test(
-        r,
-      );
-}
-
-export function route(c: Pick<Company, 'b2b' | 'points' | 'role' | 'size'>): CompanyStatus {
-  if (c.b2b === false) return 'dropped';
-  const score = total(c);
-  if (score >= 70) return roleFits(c) ? 'pending' : 'flagged';
-  return score >= 40 ? 'flagged' : 'dropped';
-}
+// ---------------------------------------------------------------- workspace membership
 
 export const inWorkspace = (ws: Workspace, l: Pick<Lead, 'domain' | 'name'>) =>
   ws.companies.some((c) => (l.domain && c.domain === l.domain) || c.name.toLowerCase() === l.name.toLowerCase());
-
-const nextId = (ws: Workspace) => Math.max(0, ...ws.companies.map((x) => x.id)) + 1;
-
-/** Copy a discovery lead into the workspace. Qualified leads become drafts awaiting review. */
-export function addLead(ws: Workspace, l: Lead): Workspace {
-  const status: CompanyStatus = l.status === 'qualified' ? 'pending' : l.status === 'dropped' ? 'dropped' : 'flagged';
-  const { id: _leadId, status: _leadStatus, ...rest } = l;
-  void _leadId;
-  void _leadStatus;
-  const c: Company = {
-    ...rest,
-    id: nextId(ws),
-    contact: l.contact || '',
-    role: l.role || '',
-    email: l.email || '',
-    status,
-    sentText: '',
-    draft: '',
-  };
-  c.draft = draftFor(c, ws.logs);
-  return { ...ws, companies: [...ws.companies, c] };
-}
-
-export type DecisionResult = { ok: true; ws: Workspace; kind: Decision } | { ok: false; error: string; field: 'draft' | 'reason' };
-
-/** Record a review decision. An "approve" of changed text counts as an edit, and edits/rejections need a reason. */
-export function decide(ws: Workspace, id: number, requested: Decision, text: string, reason: string, now = new Date()): DecisionResult {
-  const c = ws.companies.find((x) => x.id === id);
-  if (!c || c.status !== 'pending') return { ok: false, error: 'This draft is no longer awaiting review.', field: 'draft' };
-  const body = text.trim();
-  const why = reason.trim();
-  let kind = requested;
-  if (kind !== 'rejected' && !body) return { ok: false, error: 'Enter a draft before approving.', field: 'draft' };
-  if (kind === 'approved' && body !== c.draft.trim()) kind = 'edited';
-  if (kind === 'edited' && body === c.draft.trim()) kind = 'approved';
-  if (kind !== 'approved' && !why) return { ok: false, error: 'Add a reason for the correction record.', field: 'reason' };
-  const log: ReviewLog = {
-    id: now.getTime(),
-    company: c.name,
-    segment: c.segment,
-    stage: c.stage,
-    role: c.role,
-    evidence: c.evidence,
-    decision: kind,
-    original: c.draft,
-    final: kind === 'rejected' ? '' : body,
-    reason: why || 'Approved as written.',
-    date: now.toISOString(),
-  };
-  disagreement(log);
-  const companies = ws.companies.map((x) =>
-    x.id === id ? { ...x, status: (kind === 'rejected' ? 'rejected' : 'sent') as CompanyStatus, sentText: kind === 'rejected' ? '' : body } : x,
-  );
-  return { ok: true, kind, ws: { companies, logs: [...ws.logs, log] } };
-}

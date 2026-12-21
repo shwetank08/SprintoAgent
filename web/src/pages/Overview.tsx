@@ -1,7 +1,7 @@
 import { AlertTriangle, ArrowRight, CircleCheck, CircleDashed, Inbox, Loader2, PlugZap, Radar } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState, PageHeader, Pill, Section, Sparkline, Stat } from '../components/ui';
-import { useDiscovery, useSettings } from '../lib/api';
+import { useDiscovery, useSettings, useThreads } from '../lib/api';
 import { count, formatDateTime, leadStatus } from '../lib/format';
 import { attentionReasons } from '../lib/signals';
 import { useWorkspace } from '../lib/store';
@@ -19,8 +19,20 @@ export function Overview() {
   const enough = ws.logs.length >= MIN_REVIEWS;
   const edits = ws.logs.filter((l) => l.decision === 'edited').length;
   const maxPages = settings?.scraper.max_pages ?? 6;
+  const threads = useThreads().data?.threads ?? [];
+  const replies = threads.reduce((n, t) => n + t.messages.filter((m) => m.direction === 'in').length, 0);
+  const booked = threads.filter((t) => t.status === 'booked').length;
+  const escalated = threads.filter((t) => t.status === 'escalated');
 
   const attention = [
+    ...escalated.map((t) => ({
+      key: 'thread-' + t.id,
+      to: `/replies?thread=${t.id}`,
+      name: t.company,
+      reasons: ['Reply agent handed over'],
+      tone: 'amber' as const,
+      meta: t.escalation.slice(0, 48),
+    })),
     ...pending.map((c) => ({
       key: 'draft-' + c.id,
       to: `/review?id=${c.id}`,
@@ -71,7 +83,11 @@ export function Overview() {
           >
             {enough && <Sparkline values={series.map((p) => p.average)} />}
           </Stat>
-          <Stat label="Replies & Calls Booked" value="—" hint="Gmail and Calendar are not connected" />
+          <Stat
+            label="Replies & Calls Booked"
+            value={threads.length ? `${replies} · ${booked}` : '—'}
+            hint={threads.length ? `${count(threads.length, 'conversation')} · ${settings?.providers.gmail ? 'Gmail' : 'test outbox'}` : 'Starts when you approve a draft'}
+          />
         </div>
 
         <Section title="Daily Pipeline" aside={settings?.schedule}>
@@ -85,7 +101,17 @@ export function Overview() {
             />
             <Stage n={2} title="Human Gate" state={pending.length ? 'waiting' : ws.companies.length ? 'done' : 'idle'} lines={[`${count(pending.length, 'draft')} awaiting review`, `${count(ws.logs.length, 'decision')} recorded`]} to="/review" />
             <Stage n={3} title="Feedback Loop" state={ws.logs.length ? 'done' : 'idle'} lines={[`${count(edits, 'correction pair')} saved`, enough ? `Avg. disagreement ${averageDisagreement(ws.logs)}` : `Trend after ${MIN_REVIEWS} reviews`]} to="/learning" />
-            <Stage n={4} title="Replies & Booking" state="off" lines={['Not connected yet', 'Needs Gmail and Calendar']} to="/replies" />
+            <Stage
+              n={4}
+              title="Replies & Booking"
+              state={escalated.length ? 'waiting' : threads.length ? 'done' : 'idle'}
+              lines={
+                threads.length
+                  ? [`${count(threads.length, 'conversation')} · ${booked} booked`, escalated.length ? `${escalated.length} need you` : 'Agent handling replies']
+                  : ['No conversations yet', settings?.providers.gmail ? 'Gmail connected' : 'Test outbox until Gmail is connected']
+              }
+              to="/replies"
+            />
           </ol>
         </Section>
 

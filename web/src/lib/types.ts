@@ -107,6 +107,8 @@ export interface Company extends Omit<Lead, 'status' | 'id'> {
   role: string;
   email: string;
   draft: string;
+  draftId?: number | null;
+  guidedBy?: number[];   // review ids whose corrections shaped this draft
   sentText: string;
 }
 
@@ -130,4 +132,89 @@ export interface ReviewLog {
 export interface Workspace {
   companies: Company[];
   logs: ReviewLog[];
+}
+
+// ---------------------------------------------------------------- reply & booking agent
+
+export type ReplyIntent = 'none' | 'interested' | 'counter_proposed' | 'accepted' | 'not_interested' | 'out_of_office' | 'wrong_person' | 'unclear';
+export type ThreadStatus = 'waiting' | 'escalated' | 'booked' | 'closed';
+
+export interface ThreadMessage {
+  id: number;
+  direction: 'out' | 'in';
+  subject: string;
+  body: string;
+  intent: ReplyIntent | null;
+  created: string;
+}
+
+export interface Proposal {
+  id: number;
+  round: number;
+  start: string;
+  end: string;
+  status: 'offered' | 'accepted' | 'superseded';
+}
+
+export interface Meeting {
+  id: number;
+  start: string;
+  end: string;
+  event_id: string | null;
+  status: 'booked' | 'cancelled';
+}
+
+export interface CrmEntry {
+  id: number;
+  event: string;
+  detail: string;
+  status: 'logged' | 'failed';
+  created: string;
+}
+
+export interface ToolAttempt {
+  id: number;
+  tool: string;
+  attempt: number;
+  outcome: 'ok' | 'transient' | 'permanent';
+  error: string;
+  created: string;
+}
+
+export interface Thread {
+  id: number;
+  draft_id: number;
+  company: string;
+  domain: string;
+  contact: string | null;
+  role: string | null;
+  email: string | null;
+  provider: 'gmail' | 'local';
+  reply_status: ReplyIntent;
+  calendar_checked: number;
+  times_proposed: string[];
+  reply_round: number;
+  meeting_status: 'none' | 'proposed' | 'booked';
+  crm_logged: number;
+  escalation: string;
+  status: ThreadStatus;
+  updated: string;
+  messages: ThreadMessage[];
+  proposals: Proposal[];
+  meetings: Meeting[];
+  crm_log: CrmEntry[];
+  tool_attempts: ToolAttempt[];
+}
+
+export interface Providers {
+  gmail: boolean;
+  calendar: boolean;
+  client_file: boolean;
+  crm: string;
+}
+
+export interface ThreadsResponse {
+  threads: Thread[];
+  providers: Providers;
+  rules: { meeting_minutes: number; hours: string; days: string; gap_minutes: number; max_rounds: number; retries: Record<string, number> };
 }

@@ -64,7 +64,8 @@ export function Settings() {
           <Section title="Daily Schedule">
             <KeyValues
               rows={[
-                ['Schedule', data.schedule],
+                ['Discovery', data.schedule],
+                ['Gmail replies', 'Checked every 5 minutes while Gmail is connected'],
                 ['How to enable', 'Set DISCOVERY_MODE=live in .env: one funding-news run each weekday at 08:00'],
                 ['Credits', 'Each run uses Gemini, Hunter and Firecrawl free-tier quota'],
               ]}
@@ -165,13 +166,15 @@ function Guardrails({ s }: { s: SettingsData }) {
   );
 }
 
+const google = (name: string) => name.startsWith('Gmail') || name.startsWith('Google');
+
 function Integrations({ s }: { s: SettingsData }) {
   const rows: [string, boolean, string][] = [
     ['Gemini', s.providers.gemini, `Model ${s.model} · scoring and stage checks`],
     ['Hunter.io', s.providers.hunter, 'Contact lookup for confirmed Series A–C fits only'],
     ['Firecrawl', s.providers.firecrawl, 'Renders JavaScript pages'],
-    ['Gmail (OAuth)', s.providers.gmail, 'Not built yet: approvals go to the test outbox'],
-    ['Google Calendar', s.providers.calendar, 'Not built yet: needed for booking'],
+    ['Gmail (OAuth)', s.providers.gmail, s.providers.gmail ? 'Approvals send from your Gmail; replies are read every 5 minutes' : 'Not connected: approvals go to the test outbox'],
+    ['Google Calendar', s.providers.calendar, s.providers.calendar ? 'Free/busy and bookings use your calendar' : 'Not connected: only meetings booked here count as busy'],
   ];
   return (
     <Section title="Integrations">
@@ -179,12 +182,15 @@ function Integrations({ s }: { s: SettingsData }) {
         {rows.map(([name, on, note]) => (
           <li key={name} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <span className="w-36 font-medium text-ink">{name}</span>
-            <Pill tone={on ? 'emerald' : 'zinc'}>{on ? 'Key set' : name.startsWith('G') && !name.startsWith('Gemini') ? 'Not connected' : 'No key'}</Pill>
+            <Pill tone={on ? 'emerald' : 'zinc'}>{google(name) ? (on ? 'Connected' : 'Not connected') : on ? 'Key set' : 'No key'}</Pill>
             <span className="text-[12px] text-faint">{note}</span>
           </li>
         ))}
       </ul>
-      <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">Keys live in the git-ignored .env file and are read when the server starts.</p>
+      <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">
+        Keys live in the git-ignored .env file and are read when the server starts. To connect Gmail and Calendar, run{' '}
+        <code className="num text-muted">python adapters.py connect</code> once (README: Connect Gmail and Calendar), then restart the server.
+      </p>
     </Section>
   );
 }
