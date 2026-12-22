@@ -51,12 +51,12 @@ export function ProspectDetail() {
           <Pill tone={status?.tone}>{status?.label ?? lead.status}</Pill>
           <Pill>{stageText(lead.stage)}</Pill>
           {lead.saas === false && <Pill tone="rose">Not SaaS</Pill>}
-          <span className="ml-auto flex items-center gap-2">
+          <span className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
             <span className="text-[12px] text-faint">ICP</span>
             <ScoreBar score={lead.score} />
             <button
               type="button"
-              className="btn"
+              className="btn ml-auto sm:ml-0"
               disabled={imported}
               onClick={async () => {
                 try {

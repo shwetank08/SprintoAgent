@@ -4,12 +4,13 @@ import { PageHeader, Pill, Section } from '../components/ui';
 import { useSettings } from '../lib/api';
 import type { Settings as SettingsData } from '../lib/types';
 
+// `short` is shown on phones, where the tabs wrap as pills instead of scrolling sideways.
 const TABS = [
-  { id: 'rubrics', label: 'Rubrics' },
-  { id: 'ladder', label: 'Decision-Maker Ladder' },
-  { id: 'guardrails', label: 'Scraping Guardrails' },
-  { id: 'integrations', label: 'Integrations' },
-  { id: 'schedule', label: 'Schedule' },
+  { id: 'rubrics', label: 'Rubrics', short: 'Rubrics' },
+  { id: 'ladder', label: 'Decision-Maker Ladder', short: 'Ladder' },
+  { id: 'guardrails', label: 'Scraping Guardrails', short: 'Guardrails' },
+  { id: 'integrations', label: 'Integrations', short: 'Integrations' },
+  { id: 'schedule', label: 'Schedule', short: 'Schedule' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -22,7 +23,7 @@ export function Settings() {
     <>
       <PageHeader title="Settings" description="The rules the agent runs with, read from the server." />
       <div className="border-b border-line">
-        <div role="tablist" aria-label="Settings sections" className="-mb-px flex gap-5 overflow-x-auto px-4 [scrollbar-width:none] sm:px-5 lg:px-8">
+        <div role="tablist" aria-label="Settings sections" className="flex flex-wrap gap-2 px-4 py-3 sm:px-5 md:-mb-px md:flex-nowrap md:gap-5 md:py-0 lg:px-8">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -32,9 +33,12 @@ export function Settings() {
               aria-selected={tab === t.id}
               aria-controls={`panel-${t.id}`}
               onClick={() => setParams({ tab: t.id }, { replace: true })}
-              className={`interactive h-11 shrink-0 border-b-2 text-[14px] lg:h-10 lg:text-[13px] ${tab === t.id ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}
+              className={`interactive h-10 shrink-0 rounded-full border px-4 text-[14px] md:h-11 md:rounded-none md:border-0 md:border-b-2 md:px-0 lg:h-10 lg:text-[13px] ${
+                tab === t.id ? 'border-accent bg-accent-soft text-ink md:bg-transparent' : 'border-line text-muted hover:text-ink md:border-transparent'
+              }`}
             >
-              {t.label}
+              <span className="md:hidden">{t.short}</span>
+              <span className="hidden md:inline">{t.label}</span>
             </button>
           ))}
         </div>
