@@ -49,6 +49,12 @@ BACKOFF = [1, 2]
 _lock = threading.Lock()   # one agent run at a time: the server handles requests on several threads
 
 
+# A "not now" is not a "no": declining for good closes the conversation forever, so a reply that puts it off
+# goes to a person even when the model reads it as a decline (Session 5 eval: "Maybe next quarter").
+NOT_NOW = re.compile(r"\b(maybe|perhaps|later|not now|not right now|not yet|next (quarter|month|year)|in a few (weeks|months)|"
+                     r"revisit|circle back|follow up|reach out again|down the line|after (the )?(holidays|new year))\b", re.I)
+
+
 # ---------------------------------------------------------------- Decision 2: state
 
 class AgentState(TypedDict, total=False):
@@ -169,10 +175,10 @@ Classify the reply into exactly one intent:
 - interested: wants to talk, does not pick a time
 - counter_proposed: none of the offered times work, or suggests other times
 - accepted: clearly picks one of the offered times (give its number in "option")
-- not_interested: declines
+- not_interested: clearly declines (no, not a fit, remove us, stop emailing)
 - out_of_office: automatic away message
 - wrong_person: says someone else handles this
-- unclear: anything else, or you are unsure
+- unclear: anything else, or you are unsure. A "not now", "maybe later" or "next quarter" is unclear, not not_interested: a person decides when to follow up
 
 If they name one specific day and time, give it as ISO 8601 with +05:30 in "requested_time", otherwise "".
 Use option 0 unless the intent is accepted.
@@ -251,6 +257,9 @@ class ReplyAgent:
         except ToolFailed as failed:
             return {"reply_status": "unclear", "escalation": f"The reply could not be read automatically ({failed.error}). Please read it."}
         intent = result.get("intent") if result.get("intent") in INTENTS else "unclear"
+        deferred = intent == "not_interested" and bool(NOT_NOW.search(state.get("latest_reply", "")))
+        if deferred:
+            intent = "unclear"
         quote = (result.get("quote") or "").strip()
         if " ".join(quote.lower().split()) not in " ".join(state.get("latest_reply", "").lower().split()):
             quote = ""                                   # not the prospect's words: never shown as if it were
@@ -267,7 +276,9 @@ class ReplyAgent:
         if intent == "accepted" and 1 <= option <= len(proposed):
             update["chosen_slot"] = proposed[option - 1]
         needs_times = intent in ("interested", "counter_proposed") or (intent == "accepted" and not update["chosen_slot"])
-        if intent == "unclear":
+        if deferred:
+            update["escalation"] = "The reply puts this off until later rather than saying no. Please decide when to follow up."
+        elif intent == "unclear":
             update["escalation"] = "The reply's intent is unclear. Please read it and answer yourself."
         elif needs_times and state.get("reply_round", 0) >= MAX_ROUNDS:
             update["escalation"] = f"No time agreed after {MAX_ROUNDS} rounds of proposals. Please take over."
@@ -367,9 +378,14 @@ class ReplyAgent:
         return {"last_event": f"handed to a person: {state.get('escalation', '')}"}
 
     def update_crm(self, state):
-        """Record the latest event. A failure leaves crm_logged false and is retried on the next run."""
+        """Record the latest event. A failure leaves crm_logged false and is retried on the next run, except
+        after a booking: then a meeting exists that the CRM does not know about, so a person is told at once."""
         event = state.get("last_event") or state.get("reply_status", "")
-        return {"crm_logged": self._log_crm(state["thread_id"], event, state.get("company", ""))}
+        logged = self._log_crm(state["thread_id"], event, state.get("company", ""))
+        if not logged and state.get("meeting_status") == "booked":
+            return {"crm_logged": False, "escalation": "The meeting is booked, but the CRM could not be updated. "
+                                                       "Please add the meeting to the CRM yourself."}
+        return {"crm_logged": logged}
 
     def _log_crm(self, tid, event, detail):
         """Send one event, and any earlier ones that failed, to the CRM. True when nothing is owed."""

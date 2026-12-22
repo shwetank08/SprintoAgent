@@ -568,8 +568,16 @@ def evaluate_company(name, stage, news, domain, warnings):
         summary = (f"Website could not be read ({site_unread}); scored from news and indexed sources only. "
                    "Check the site yourself before deciding. " + summary)
         extra["site_unread"] = site_unread
+    fit = extra["size_fit"] = scoring.size_fit(size)
+    low, high = scoring.SIZE_BAND
+    if fit == "near":
+        summary = f"{size} employees: close to the {low}–{high} band, so accepted. " + summary
+    elif fit == "outside":
+        status = "dropped"
+        summary = f"{size} employees: far outside the {low}–{high} band, so not a lead. " + summary
     contact = {}
-    if b2b and saas and scoring.band(score) == "qualify" and stage in ("A", "B", "C") and not site_unread:
+    if (b2b and saas and scoring.band(score) == "qualify" and stage in ("A", "B", "C") and not site_unread
+            and fit != "outside"):
         # Contact lookups use Hunter credits, so only confirmed Series A-C SaaS fits get one.
         if domain:
             try:
@@ -717,6 +725,7 @@ def settings():
                     for name, maximum in SIGNALS],
         "facts": [{"name": name, "by": by, "meaning": meaning} for name, (by, meaning) in scoring.FACTS.items()],
         "thresholds": {"qualified": scoring.QUALIFY, "review": scoring.REVIEW},
+        "size_band": {"band": list(scoring.SIZE_BAND), "limits": list(scoring.SIZE_LIMITS)},
         "stages": {"allowed": ["A", "B", "C"], "dropped": ["seed", "later", "public"],
                    "unknown": "Fit review, never a Hunter lookup"},
         "ladder": LADDER, "ladder_small": LADDER_SMALL, "small_company": 50,

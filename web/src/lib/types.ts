@@ -89,6 +89,7 @@ export interface Settings {
   signals: { name: string; max: number; computed: boolean; tiers: { points: number; rule: string; fact?: string; by?: string }[] }[];
   facts?: { name: string; by: string; meaning: string }[];
   thresholds: { qualified: number; review: number };
+  size_band?: { band: [number, number]; limits: [number, number] };
   stages: { allowed: string[]; dropped: string[]; unknown: string };
   ladder: string[];
   ladder_small: string[];

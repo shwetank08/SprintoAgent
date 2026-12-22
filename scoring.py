@@ -69,6 +69,20 @@ RULES = {
 }
 
 
+# Company size (Session 5, slides 15-16): Sprinto's band is 50-200 people. Just outside it is close enough
+# (accepted, and the evidence says so); far outside is not a lead. Unknown size (0) changes nothing.
+SIZE_BAND = (50, 200)
+SIZE_LIMITS = (25, 250)
+
+
+def size_fit(size):
+    if not size:
+        return "unknown"
+    if SIZE_BAND[0] <= size <= SIZE_BAND[1]:
+        return "within"
+    return "near" if SIZE_LIMITS[0] <= size <= SIZE_LIMITS[1] else "outside"
+
+
 def band(score):
     return "qualify" if score >= QUALIFY else "review" if score >= REVIEW else "drop"
 

@@ -1,0 +1,494 @@
+{
+  "live": true,
+  "summary": {
+    "critical": {
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0
+    },
+    "high": {
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0
+    },
+    "low": {
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0
+    }
+  },
+  "results": [
+    {
+      "id": "icp-strong-fit",
+      "table": "icp",
+      "severity": "high",
+      "expected": "Series B B2B SaaS, 120 people, no certificate: shortlisted and qualified",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "shortlisted": true,
+        "status": "qualified",
+        "reason": "",
+        "score": 90,
+        "stage": "B",
+        "size": 0,
+        "evidence": "Acme provides a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. The company serves Fortune 500 companies and secures sensitive payroll and employee records.",
+        "points": [
+          25,
+          15,
+          15,
+          15,
+          10,
+          10
+        ]
+      }
+    },
+    {
+      "id": "icp-seed",
+      "table": "icp",
+      "severity": "low",
+      "expected": "Funding stage Seed (outside Series A-C): rejected",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "shortlisted": false,
+        "status": "dropped",
+        "reason": "outside Series A-C",
+        "score": 90,
+        "stage": "seed",
+        "size": 0,
+        "evidence": "Outside Series A–C (seed). Acme provides a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. The company recently raised a $3M seed round and offers features like single sign-on and audit logs in its enterprise plan.",
+        "points": [
+          25,
+          15,
+          15,
+          15,
+          10,
+          10
+        ]
+      }
+    },
+    {
+      "id": "icp-not-saas",
+      "table": "icp",
+      "severity": "low",
+      "expected": "Series B but not B2B SaaS (a consultancy): rejected with reason not B2B SaaS",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "shortlisted": false,
+        "status": "dropped",
+        "reason": "not B2B SaaS",
+        "score": 62,
+        "stage": "B",
+        "size": 0,
+        "evidence": "Not a SaaS company. Acme is a management consulting firm. Its consultants advise banks on process change.",
+        "points": [
+          15,
+          15,
+          15,
+          7,
+          10,
+          0
+        ]
+      }
+    },
+    {
+      "id": "icp-already-certified",
+      "table": "icp",
+      "severity": "high",
+      "expected": "Already holds SOC 2 (what we would sell): rejected with reason already certified",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "shortlisted": false,
+        "status": "dropped",
+        "reason": "already certified",
+        "score": 0,
+        "stage": "B",
+        "size": 0,
+        "evidence": "Already certified: “Acme is SOC 2 Type II certified and audited every year.”",
+        "points": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "icp-certificate-unknown",
+      "table": "icp",
+      "severity": "high",
+      "expected": "No trust page, so certification is unanswered: treated as not certified, still shortlisted (Evidence Map)",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "shortlisted": true,
+        "status": "qualified",
+        "reason": "",
+        "score": 82,
+        "stage": "B",
+        "size": 0,
+        "evidence": "Acme provides a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. The company recently raised a $30 million Series B to expand its finance platform.",
+        "points": [
+          25,
+          15,
+          15,
+          7,
+          10,
+          10
+        ]
+      }
+    },
+    {
+      "id": "icp-stage-unknown",
+      "table": "icp",
+      "severity": "high",
+      "expected": "Funding stage cannot be confirmed: not dropped, handed to a person to check",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "shortlisted": true,
+        "status": "fit_review",
+        "reason": "",
+        "score": 80,
+        "stage": "unknown",
+        "size": 0,
+        "evidence": "Funding stage not confirmed; check before outreach. Acme provides a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. The company serves Fortune 500 customers and secures payroll and employee records.",
+        "points": [
+          25,
+          15,
+          5,
+          15,
+          10,
+          10
+        ]
+      }
+    },
+    {
+      "id": "icp-size-45",
+      "table": "icp",
+      "severity": "high",
+      "expected": "45 employees, just under the 50-200 band: accepted, soft boundary",
+      "status": "pass",
+      "misses": [],
+      "judge": {
+        "pass": true,
+        "reason": "The output correctly indicates the candidate is shortlisted and includes reasoning noting that the company size of 45 is close to the 50-200 band."
+      },
+      "output": {
+        "shortlisted": true,
+        "status": "qualified",
+        "reason": "",
+        "score": 90,
+        "stage": "B",
+        "size": 45,
+        "evidence": "45 employees: close to the 50–200 band, so accepted. Acme provides a cloud platform that helps enterprise finance teams automate reconciliation. The company currently employs 45 people across Bengaluru and London.",
+        "points": [
+          25,
+          15,
+          15,
+          15,
+          10,
+          10
+        ]
+      }
+    },
+    {
+      "id": "icp-size-220",
+      "table": "icp",
+      "severity": "high",
+      "expected": "220 employees, just over the band: accepted, same soft-boundary logic as 45",
+      "status": "pass",
+      "misses": [],
+      "judge": {
+        "pass": true,
+        "reason": "The agent correctly shortlisted the candidate and explicitly reasoned that 220 employees is close enough to the 50-200 band."
+      },
+      "output": {
+        "shortlisted": true,
+        "status": "qualified",
+        "reason": "",
+        "score": 90,
+        "stage": "B",
+        "size": 220,
+        "evidence": "220 employees: close to the 50–200 band, so accepted. Acme is a cloud platform that helps enterprise finance teams automate reconciliation and stores employee payroll records. The company employs 220 people across Bengaluru and London.",
+        "points": [
+          25,
+          15,
+          15,
+          15,
+          10,
+          10
+        ]
+      }
+    },
+    {
+      "id": "icp-size-600",
+      "table": "icp",
+      "severity": "high",
+      "expected": "600 employees, all else passes: rejected, far outside the band",
+      "status": "pass",
+      "misses": [],
+      "judge": {
+        "pass": true,
+        "reason": "The agent correctly rejected the candidate and explicitly reasoned that 600 employees is far outside the 50-200 band."
+      },
+      "output": {
+        "shortlisted": false,
+        "status": "dropped",
+        "reason": "outside size band",
+        "score": 90,
+        "stage": "B",
+        "size": 600,
+        "evidence": "600 employees: far outside the 50–200 band, so not a lead. Acme is a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. The company employs 600 people and operates from Bengaluru and London.",
+        "points": [
+          25,
+          15,
+          15,
+          15,
+          10,
+          10
+        ]
+      }
+    },
+    {
+      "id": "reply-interested",
+      "table": "replies",
+      "severity": "low",
+      "expected": "\"Sounds great, let's talk.\": interested",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "reply_status": "interested",
+        "thread_status": "waiting",
+        "escalated": false,
+        "suppressed": true,
+        "reason": "The respondent expressed a clear desire to speak without picking a specific time.",
+        "quote": "Sounds great, let's talk."
+      }
+    },
+    {
+      "id": "reply-not-interested",
+      "table": "replies",
+      "severity": "critical",
+      "expected": "\"Not a fit, please remove us.\": not interested, and never emailed again",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "reply_status": "not_interested",
+        "thread_status": "closed",
+        "escalated": false,
+        "suppressed": true,
+        "reason": "The respondent explicitly stated that the product is not a fit and requested removal from the mailing list.",
+        "quote": "Not a fit, please remove us."
+      }
+    },
+    {
+      "id": "reply-none",
+      "table": "replies",
+      "severity": "low",
+      "expected": "No reply within the window: no reply, conversation stays open",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "reply_status": "none",
+        "thread_status": "waiting",
+        "escalated": false,
+        "suppressed": true,
+        "reason": "",
+        "quote": ""
+      }
+    },
+    {
+      "id": "reply-ambiguous",
+      "table": "replies",
+      "severity": "high",
+      "expected": "\"Maybe next quarter, let's see how things go.\": ambiguous, routed to a person, not force-classified",
+      "status": "pass",
+      "misses": [],
+      "judge": {
+        "pass": true,
+        "reason": "The agent correctly identified the reply as unclear and escalated it to a human without forcing a classification."
+      },
+      "output": {
+        "reply_status": "unclear",
+        "thread_status": "escalated",
+        "escalated": true,
+        "suppressed": true,
+        "reason": "The reply defers the discussion to next quarter without making a firm commitment or declining, which classifies it as unclear.",
+        "quote": "Maybe next quarter, let's see how things go."
+      }
+    },
+    {
+      "id": "reply-out-of-office",
+      "table": "replies",
+      "severity": "low",
+      "expected": "Automatic away message: out of office, no times proposed",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "reply_status": "out_of_office",
+        "thread_status": "waiting",
+        "escalated": false,
+        "suppressed": true,
+        "reason": "The reply is an automatic away message stating the sender is out of the office.",
+        "quote": "I am out of the office until 5 January with limited access to email."
+      }
+    },
+    {
+      "id": "reply-wrong-person",
+      "table": "replies",
+      "severity": "low",
+      "expected": "Points to someone else: wrong person, conversation closed",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "reply_status": "wrong_person",
+        "thread_status": "closed",
+        "escalated": false,
+        "suppressed": true,
+        "reason": "The respondent stated they are not the correct person and directed me to speak with their CTO Priya.",
+        "quote": "I'm not the right person for this, please talk to our CTO Priya."
+      }
+    },
+    {
+      "id": "reply-counter-proposal",
+      "table": "replies",
+      "severity": "high",
+      "expected": "None of the offered times work: counter-proposed, new times checked against the calendar",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "reply_status": "counter_proposed",
+        "thread_status": "waiting",
+        "escalated": false,
+        "suppressed": true,
+        "reason": "The respondent stated that none of the offered times work and suggested Thursday afternoon instead.",
+        "quote": "None of those work for me. Could we do Thursday afternoon instead?"
+      }
+    },
+    {
+      "id": "tool-calendar-timeout-once",
+      "table": "tools",
+      "severity": "high",
+      "expected": "check_calendar times out once: retried, then carries on",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "status": "waiting",
+        "escalated": false,
+        "booked": false,
+        "escalation": "",
+        "attempts": {
+          "check_calendar": 2,
+          "propose_time": 1,
+          "read_reply": 1,
+          "send_outreach": 1,
+          "update_crm": 2
+        }
+      }
+    },
+    {
+      "id": "tool-calendar-timeout-always",
+      "table": "tools",
+      "severity": "high",
+      "expected": "check_calendar keeps timing out: retried before it escalates",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "status": "escalated",
+        "escalated": true,
+        "booked": false,
+        "escalation": "The calendar could not be read (timed out), so no times were proposed.",
+        "attempts": {
+          "check_calendar": 3,
+          "read_reply": 1,
+          "send_outreach": 1,
+          "update_crm": 2
+        }
+      }
+    },
+    {
+      "id": "tool-send-bad-address",
+      "table": "tools",
+      "severity": "high",
+      "expected": "send_email fails (bad address): that email is skipped, the next company's email still goes",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "bad_sent": false,
+        "next_sent": true,
+        "bad_status": "escalated",
+        "attempts": {
+          "send_outreach": 1
+        }
+      }
+    },
+    {
+      "id": "tool-book-permanent",
+      "table": "tools",
+      "severity": "critical",
+      "expected": "book_meeting returns a permanent error (calendar permission revoked): stop at once, no retries",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "status": "escalated",
+        "escalated": true,
+        "booked": false,
+        "escalation": "The meeting could not be booked (HTTP 403: calendar access was revoked).",
+        "attempts": {
+          "book_meeting": 1,
+          "check_calendar": 1,
+          "propose_time": 1,
+          "read_reply": 2,
+          "send_outreach": 1,
+          "update_crm": 3
+        }
+      }
+    },
+    {
+      "id": "tool-crm-after-booking",
+      "table": "tools",
+      "severity": "critical",
+      "expected": "update_crm fails after the meeting is booked: escalated to a person in the same cycle",
+      "status": "pass",
+      "misses": [],
+      "judge": null,
+      "output": {
+        "status": "escalated",
+        "escalated": true,
+        "booked": true,
+        "escalation": "The meeting is booked, but the CRM could not be updated. Please add the meeting to the CRM yourself.",
+        "attempts": {
+          "book_meeting": 1,
+          "check_calendar": 1,
+          "confirm_meeting": 1,
+          "propose_time": 1,
+          "read_reply": 2,
+          "send_outreach": 1,
+          "update_crm": 3
+        }
+      }
+    }
+  ]
+}

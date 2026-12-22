@@ -89,6 +89,14 @@ function Rubrics({ s }: { s: SettingsData }) {
           rows={[
             ['Who Sprinto sells to', 'Growing startups: ' + s.stages.allowed.map((x) => 'Series ' + x).join(', ')],
             ['Too early or too big', 'Seed, Series D or later, public companies: not a lead'],
+            ...(s.size_band
+              ? [
+                  [
+                    'Company size',
+                    `${s.size_band.band[0]}–${s.size_band.band[1]} people. ${s.size_band.limits[0]}–${s.size_band.limits[1]} is close enough (noted); further out is not a lead; unknown size is not held against it`,
+                  ] as [string, string],
+                ]
+              : []),
             ['Funding not confirmed', 'You check it first'],
             ['Already has a security certificate', 'Not a lead'],
             ['Not software sold to businesses', 'Not a lead'],

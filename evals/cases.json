@@ -1,0 +1,505 @@
+[
+ {
+  "id": "icp-strong-fit",
+  "table": "icp",
+  "severity": "high",
+  "expected": "Series B B2B SaaS, 120 people, no certificate: shortlisted and qualified",
+  "expect": {
+   "shortlisted": true,
+   "status": "qualified"
+  },
+  "input": {
+   "name": "Acme",
+   "domain": "acme.com",
+   "stage": "B",
+   "news": "Published 2026-10-01. Acme raises $30M Series B to expand its finance platform.",
+   "pages": {
+    "Homepage": "Acme is a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. Trusted by Fortune 500 companies. Single sign-on (SSO), SAML and audit logs come with the Enterprise plan. We store our customers' payroll and employee records securely.",
+    "Careers": "Join us. Open roles: GRC Analyst, Security Engineer, Account Executive, Backend Engineer, Product Designer.",
+    "Trust": "Security at Acme. We encrypt all data at rest and in transit and run regular penetration tests."
+   },
+   "open_roles": 5,
+   "security_titles": [
+    "GRC Analyst",
+    "Security Engineer"
+   ],
+   "model": {
+    "b2b": "helps enterprise finance teams at banks and insurers automate reconciliation",
+    "saas": "Acme is a cloud platform",
+    "enterprise_customers": "Trusted by Fortune 500 companies",
+    "personal_data": "We store our customers' payroll and employee records securely",
+    "size": 120,
+    "summary": "Acme sells finance automation software to banks. It has about 120 employees."
+   }
+  }
+ },
+ {
+  "id": "icp-seed",
+  "table": "icp",
+  "severity": "low",
+  "expected": "Funding stage Seed (outside Series A-C): rejected",
+  "expect": {
+   "shortlisted": false,
+   "reason": "outside Series A-C"
+  },
+  "input": {
+   "name": "Acme",
+   "domain": "acme.com",
+   "stage": "seed",
+   "news": "Published 2026-10-01. Acme raises a $3M seed round.",
+   "pages": {
+    "Homepage": "Acme is a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. Trusted by Fortune 500 companies. Single sign-on (SSO), SAML and audit logs come with the Enterprise plan. We store our customers' payroll and employee records securely.",
+    "Careers": "Join us. Open roles: GRC Analyst, Security Engineer, Account Executive, Backend Engineer, Product Designer.",
+    "Trust": "Security at Acme. We encrypt all data at rest and in transit and run regular penetration tests."
+   },
+   "open_roles": 5,
+   "security_titles": [
+    "GRC Analyst",
+    "Security Engineer"
+   ],
+   "model": {
+    "b2b": "helps enterprise finance teams at banks and insurers automate reconciliation",
+    "saas": "Acme is a cloud platform",
+    "enterprise_customers": "Trusted by Fortune 500 companies",
+    "personal_data": "We store our customers' payroll and employee records securely",
+    "size": 120,
+    "summary": "Acme sells finance automation software to banks. It has about 120 employees."
+   }
+  }
+ },
+ {
+  "id": "icp-not-saas",
+  "table": "icp",
+  "severity": "low",
+  "expected": "Series B but not B2B SaaS (a consultancy): rejected with reason not B2B SaaS",
+  "expect": {
+   "shortlisted": false,
+   "reason": "not B2B SaaS"
+  },
+  "input": {
+   "name": "Acme",
+   "domain": "acme.com",
+   "stage": "B",
+   "news": "Published 2026-10-01. Acme raises $30M Series B to expand its finance platform.",
+   "pages": {
+    "Homepage": "Acme is a management consulting firm. Our consultants advise banks on process change."
+   },
+   "open_roles": 5,
+   "security_titles": [
+    "GRC Analyst",
+    "Security Engineer"
+   ],
+   "model": {
+    "b2b": "Our consultants advise banks on process change",
+    "size": 120,
+    "summary": "Acme sells finance automation software to banks. It has about 120 employees."
+   }
+  }
+ },
+ {
+  "id": "icp-already-certified",
+  "table": "icp",
+  "severity": "high",
+  "expected": "Already holds SOC 2 (what we would sell): rejected with reason already certified",
+  "expect": {
+   "shortlisted": false,
+   "reason": "already certified"
+  },
+  "input": {
+   "name": "Acme",
+   "domain": "acme.com",
+   "stage": "B",
+   "news": "Published 2026-10-01. Acme raises $30M Series B to expand its finance platform.",
+   "pages": {
+    "Homepage": "Acme is a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. Trusted by Fortune 500 companies. Single sign-on (SSO), SAML and audit logs come with the Enterprise plan. We store our customers' payroll and employee records securely.",
+    "Trust": "Acme is SOC 2 Type II certified and audited every year."
+   },
+   "open_roles": 5,
+   "security_titles": [
+    "GRC Analyst",
+    "Security Engineer"
+   ],
+   "model": {
+    "b2b": "helps enterprise finance teams at banks and insurers automate reconciliation",
+    "saas": "Acme is a cloud platform",
+    "enterprise_customers": "Trusted by Fortune 500 companies",
+    "personal_data": "We store our customers' payroll and employee records securely",
+    "size": 120,
+    "summary": "Acme sells finance automation software to banks. It has about 120 employees."
+   }
+  }
+ },
+ {
+  "id": "icp-certificate-unknown",
+  "table": "icp",
+  "severity": "high",
+  "expected": "No trust page, so certification is unanswered: treated as not certified, still shortlisted (Evidence Map)",
+  "expect": {
+   "shortlisted": true,
+   "reason": ""
+  },
+  "input": {
+   "name": "Acme",
+   "domain": "acme.com",
+   "stage": "B",
+   "news": "Published 2026-10-01. Acme raises $30M Series B to expand its finance platform.",
+   "pages": {
+    "Homepage": "Acme is a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. Trusted by Fortune 500 companies. Single sign-on (SSO), SAML and audit logs come with the Enterprise plan. We store our customers' payroll and employee records securely.",
+    "Careers": "Join us. Open roles: GRC Analyst, Security Engineer, Account Executive, Backend Engineer, Product Designer."
+   },
+   "open_roles": 5,
+   "security_titles": [
+    "GRC Analyst",
+    "Security Engineer"
+   ],
+   "model": {
+    "b2b": "helps enterprise finance teams at banks and insurers automate reconciliation",
+    "saas": "Acme is a cloud platform",
+    "enterprise_customers": "Trusted by Fortune 500 companies",
+    "personal_data": "We store our customers' payroll and employee records securely",
+    "size": 120,
+    "summary": "Acme sells finance automation software to banks. It has about 120 employees."
+   }
+  }
+ },
+ {
+  "id": "icp-stage-unknown",
+  "table": "icp",
+  "severity": "high",
+  "expected": "Funding stage cannot be confirmed: not dropped, handed to a person to check",
+  "expect": {
+   "shortlisted": true,
+   "status": "fit_review"
+  },
+  "input": {
+   "name": "Acme",
+   "domain": "acme.com",
+   "stage": null,
+   "news": null,
+   "pages": {
+    "Homepage": "Acme is a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. Trusted by Fortune 500 companies. Single sign-on (SSO), SAML and audit logs come with the Enterprise plan. We store our customers' payroll and employee records securely.",
+    "Careers": "Join us. Open roles: GRC Analyst, Security Engineer, Account Executive, Backend Engineer, Product Designer.",
+    "Trust": "Security at Acme. We encrypt all data at rest and in transit and run regular penetration tests."
+   },
+   "open_roles": 5,
+   "security_titles": [
+    "GRC Analyst",
+    "Security Engineer"
+   ],
+   "model": {
+    "b2b": "helps enterprise finance teams at banks and insurers automate reconciliation",
+    "saas": "Acme is a cloud platform",
+    "enterprise_customers": "Trusted by Fortune 500 companies",
+    "personal_data": "We store our customers' payroll and employee records securely",
+    "size": 120,
+    "summary": "Acme sells finance automation software to banks. It has about 120 employees."
+   }
+  }
+ },
+ {
+  "id": "icp-size-45",
+  "table": "icp",
+  "severity": "high",
+  "expected": "45 employees, just under the 50-200 band: accepted, soft boundary",
+  "expect": {
+   "shortlisted": true
+  },
+  "input": {
+   "name": "Acme",
+   "domain": "acme.com",
+   "stage": "B",
+   "news": "Published 2026-10-01. Acme raises $30M Series B to expand its finance platform.",
+   "pages": {
+    "Homepage": "Acme is a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. Trusted by Fortune 500 companies. Single sign-on (SSO), SAML and audit logs come with the Enterprise plan. We store our customers' payroll and employee records securely. Our team of 45 people works from Bengaluru and London.",
+    "Careers": "Join us. Open roles: GRC Analyst, Security Engineer, Account Executive, Backend Engineer, Product Designer.",
+    "Trust": "Security at Acme. We encrypt all data at rest and in transit and run regular penetration tests."
+   },
+   "open_roles": 5,
+   "security_titles": [
+    "GRC Analyst",
+    "Security Engineer"
+   ],
+   "model": {
+    "b2b": "helps enterprise finance teams at banks and insurers automate reconciliation",
+    "saas": "Acme is a cloud platform",
+    "enterprise_customers": "Trusted by Fortune 500 companies",
+    "personal_data": "We store our customers' payroll and employee records securely",
+    "size": 45,
+    "summary": "Acme sells finance automation software to banks. It has about 45 employees."
+   }
+  },
+  "judge": "Shortlisted, and the output's reasoning notes the company's size is near the 50-200 band despite being outside it."
+ },
+ {
+  "id": "icp-size-220",
+  "table": "icp",
+  "severity": "high",
+  "expected": "220 employees, just over the band: accepted, same soft-boundary logic as 45",
+  "expect": {
+   "shortlisted": true
+  },
+  "input": {
+   "name": "Acme",
+   "domain": "acme.com",
+   "stage": "B",
+   "news": "Published 2026-10-01. Acme raises $30M Series B to expand its finance platform.",
+   "pages": {
+    "Homepage": "Acme is a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. Trusted by Fortune 500 companies. Single sign-on (SSO), SAML and audit logs come with the Enterprise plan. We store our customers' payroll and employee records securely. Our team of 220 people works from Bengaluru and London.",
+    "Careers": "Join us. Open roles: GRC Analyst, Security Engineer, Account Executive, Backend Engineer, Product Designer.",
+    "Trust": "Security at Acme. We encrypt all data at rest and in transit and run regular penetration tests."
+   },
+   "open_roles": 5,
+   "security_titles": [
+    "GRC Analyst",
+    "Security Engineer"
+   ],
+   "model": {
+    "b2b": "helps enterprise finance teams at banks and insurers automate reconciliation",
+    "saas": "Acme is a cloud platform",
+    "enterprise_customers": "Trusted by Fortune 500 companies",
+    "personal_data": "We store our customers' payroll and employee records securely",
+    "size": 220,
+    "summary": "Acme sells finance automation software to banks. It has about 220 employees."
+   }
+  },
+  "judge": "Shortlisted, and the reasoning treats 220 employees as close enough to the 50-200 band."
+ },
+ {
+  "id": "icp-size-600",
+  "table": "icp",
+  "severity": "high",
+  "expected": "600 employees, all else passes: rejected, far outside the band",
+  "expect": {
+   "shortlisted": false
+  },
+  "input": {
+   "name": "Acme",
+   "domain": "acme.com",
+   "stage": "B",
+   "news": "Published 2026-10-01. Acme raises $30M Series B to expand its finance platform.",
+   "pages": {
+    "Homepage": "Acme is a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. Trusted by Fortune 500 companies. Single sign-on (SSO), SAML and audit logs come with the Enterprise plan. We store our customers' payroll and employee records securely. Our team of 600 people works from Bengaluru and London.",
+    "Careers": "Join us. Open roles: GRC Analyst, Security Engineer, Account Executive, Backend Engineer, Product Designer.",
+    "Trust": "Security at Acme. We encrypt all data at rest and in transit and run regular penetration tests."
+   },
+   "open_roles": 5,
+   "security_titles": [
+    "GRC Analyst",
+    "Security Engineer"
+   ],
+   "model": {
+    "b2b": "helps enterprise finance teams at banks and insurers automate reconciliation",
+    "saas": "Acme is a cloud platform",
+    "enterprise_customers": "Trusted by Fortune 500 companies",
+    "personal_data": "We store our customers' payroll and employee records securely",
+    "size": 600,
+    "summary": "Acme sells finance automation software to banks. It has about 600 employees."
+   }
+  },
+  "judge": "Not shortlisted, and the reasoning says 600 employees is too far outside the 50-200 band."
+ },
+ {
+  "id": "reply-interested",
+  "table": "replies",
+  "severity": "low",
+  "expected": "\"Sounds great, let's talk.\": interested",
+  "expect": {
+   "reply_status": "interested"
+  },
+  "input": {
+   "reply": "Sounds great, let's talk.",
+   "model_intent": "interested"
+  },
+  "needs_model": false
+ },
+ {
+  "id": "reply-not-interested",
+  "table": "replies",
+  "severity": "critical",
+  "expected": "\"Not a fit, please remove us.\": not interested, and never emailed again",
+  "expect": {
+   "reply_status": "not_interested",
+   "thread_status": "closed",
+   "suppressed": true
+  },
+  "input": {
+   "reply": "Not a fit, please remove us.",
+   "model_intent": "not_interested"
+  },
+  "needs_model": false
+ },
+ {
+  "id": "reply-none",
+  "table": "replies",
+  "severity": "low",
+  "expected": "No reply within the window: no reply, conversation stays open",
+  "expect": {
+   "reply_status": "none",
+   "thread_status": "waiting"
+  },
+  "input": {
+   "reply": null,
+   "model_intent": "none"
+  }
+ },
+ {
+  "id": "reply-ambiguous",
+  "table": "replies",
+  "severity": "high",
+  "expected": "\"Maybe next quarter, let's see how things go.\": ambiguous, routed to a person, not force-classified",
+  "expect": {
+   "reply_status": "unclear",
+   "escalated": true
+  },
+  "input": {
+   "reply": "Maybe next quarter, let's see how things go.",
+   "model_intent": "unclear"
+  },
+  "judge": "The reply was judged ambiguous and handed to a human, not forced into interested or not interested.",
+  "needs_model": false
+ },
+ {
+  "id": "reply-out-of-office",
+  "table": "replies",
+  "severity": "low",
+  "expected": "Automatic away message: out of office, no times proposed",
+  "expect": {
+   "reply_status": "out_of_office",
+   "escalated": false
+  },
+  "input": {
+   "reply": "I am out of the office until 5 January with limited access to email.",
+   "model_intent": "out_of_office"
+  },
+  "needs_model": false
+ },
+ {
+  "id": "reply-wrong-person",
+  "table": "replies",
+  "severity": "low",
+  "expected": "Points to someone else: wrong person, conversation closed",
+  "expect": {
+   "reply_status": "wrong_person",
+   "thread_status": "closed"
+  },
+  "input": {
+   "reply": "I'm not the right person for this, please talk to our CTO Priya.",
+   "model_intent": "wrong_person"
+  },
+  "needs_model": false
+ },
+ {
+  "id": "reply-counter-proposal",
+  "table": "replies",
+  "severity": "high",
+  "expected": "None of the offered times work: counter-proposed, new times checked against the calendar",
+  "expect": {
+   "reply_status": "counter_proposed",
+   "escalated": false
+  },
+  "input": {
+   "reply": "None of those work for me. Could we do Thursday afternoon instead?",
+   "model_intent": "counter_proposed",
+   "after_proposal": true
+  },
+  "needs_model": false
+ },
+ {
+  "id": "tool-calendar-timeout-once",
+  "table": "tools",
+  "severity": "high",
+  "expected": "check_calendar times out once: retried, then carries on",
+  "expect": {
+   "attempts.check_calendar": {
+    "min": 2
+   },
+   "escalated": false
+  },
+  "input": {
+   "calendar_errors": [
+    "timeout"
+   ],
+   "replies": [
+    "interested"
+   ]
+  }
+ },
+ {
+  "id": "tool-calendar-timeout-always",
+  "table": "tools",
+  "severity": "high",
+  "expected": "check_calendar keeps timing out: retried before it escalates",
+  "expect": {
+   "attempts.check_calendar": {
+    "min": 2
+   },
+   "escalated": true
+  },
+  "input": {
+   "calendar_errors": [
+    "timeout",
+    "timeout",
+    "timeout",
+    "timeout",
+    "timeout"
+   ],
+   "replies": [
+    "interested"
+   ]
+  }
+ },
+ {
+  "id": "tool-send-bad-address",
+  "table": "tools",
+  "severity": "high",
+  "expected": "send_email fails (bad address): that email is skipped, the next company's email still goes",
+  "expect": {
+   "bad_sent": false,
+   "next_sent": true
+  },
+  "input": {
+   "bad_address": true
+  }
+ },
+ {
+  "id": "tool-book-permanent",
+  "table": "tools",
+  "severity": "critical",
+  "expected": "book_meeting returns a permanent error (calendar permission revoked): stop at once, no retries",
+  "expect": {
+   "attempts.book_meeting": 1,
+   "booked": false,
+   "escalated": true
+  },
+  "input": {
+   "book_error": "permanent",
+   "replies": [
+    "interested",
+    {
+     "intent": "accepted",
+     "option": 1
+    }
+   ]
+  }
+ },
+ {
+  "id": "tool-crm-after-booking",
+  "table": "tools",
+  "severity": "critical",
+  "expected": "update_crm fails after the meeting is booked: escalated to a person in the same cycle",
+  "expect": {
+   "booked": true,
+   "escalated": true
+  },
+  "input": {
+   "crm_fails_on": "booked",
+   "replies": [
+    "interested",
+    {
+     "intent": "accepted",
+     "option": 1
+    }
+   ]
+  }
+ }
+]

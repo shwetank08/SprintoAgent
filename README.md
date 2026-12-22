@@ -190,3 +190,21 @@ Steps:
 4. `npx vercel --prod`.
 
 To run the tests against Postgres too, set `TEST_DATABASE_URL` to a database they may write to; each test uses its own schema and drops it afterwards.
+
+## Evals
+
+The Session 5 test tables, run against the agent's own code: `evals/cases.json` holds the rows
+(does this company match the ICP, what does the reply mean, four tools and four failure modes),
+each with its expected behaviour, assertions and severity. `evals/harness.py` feeds each row to the
+agent, checks the assertions in code, lets Gemini judge the soft rows, and writes
+`evals/reports/latest.md` and `latest.json`, counted by severity.
+
+```
+python -m evals            # offline: the model's answers come from the rows, no API calls
+python -m evals --live     # Gemini reads the pages and replies itself and judges soft rows (about 20 calls)
+python -m evals --table replies
+```
+
+Every row runs on a throwaway SQLite database with a fake mailbox, calendar and CRM: nothing is
+emailed, booked or written to the real database. The command exits with 1 if a critical row fails.
+

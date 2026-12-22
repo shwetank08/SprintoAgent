@@ -338,6 +338,16 @@ class AgentTests(unittest.TestCase):
         self.assertTrue(state["crm_logged"])
         self.assertEqual([r["status"] for r in self.rows("SELECT status FROM crm_log ORDER BY id")], ["logged", "logged", "logged"])   # email sent, then both replies
 
+    def test_crm_failure_after_a_booking_alerts_a_person_at_once(self):
+        agent = self.agent({"intent": "interested"}, {"intent": "accepted", "option": 1})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Interested")
+        self.crm.fail = [PermanentError("CRM refused the write")] * 3
+        state = agent.receive_reply(tid, "Option 1 works")
+        self.assertEqual(len(self.rows("SELECT * FROM meetings WHERE thread_id=?", tid)), 1)   # the meeting stays booked
+        self.assertIn("CRM", state["escalation"])
+        self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "escalated")
+
     def test_proposals_are_never_sent_twice_for_the_same_round(self):
         agent = self.agent({"intent": "interested"})
         tid = self.start(agent)
@@ -353,6 +363,30 @@ class AgentTests(unittest.TestCase):
         agent.receive_reply(tid, "No thanks")
         self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "closed")
         self.assertEqual(self.crm.records, ["email sent", "not interested"])
+
+    def test_a_not_now_reply_read_as_a_decline_goes_to_a_person(self):
+        agent = self.agent({"intent": "not_interested", "reason": "Deferring to next quarter."})
+        tid = self.start(agent)
+        state = agent.receive_reply(tid, "Maybe next quarter, let's see how things go.")
+        self.assertEqual(state["reply_status"], "unclear")
+        self.assertIn("later", state["escalation"])
+        self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "escalated")
+
+    def test_a_clear_decline_still_closes(self):
+        agent = self.agent({"intent": "not_interested"})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Not a fit, please remove us.")
+        self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "closed")
+
+    def test_the_classifier_is_told_that_not_now_is_unclear(self):
+        seen = {}
+
+        def gemini(prompt, schema):
+            seen["prompt"] = prompt
+            return {"intent": "unclear"}
+        with patch.object(discovery, "gemini", gemini):
+            reply_agent.gemini_classify("Maybe later", [], "Acme")
+        self.assertIn("not now", seen["prompt"])
 
     def test_unclear_reply_and_model_failure_escalate(self):
         agent = self.agent({"intent": "unclear"})

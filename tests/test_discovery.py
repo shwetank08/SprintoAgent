@@ -408,6 +408,37 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIs(gemini.call_args[0][1], d.LIST_SCORE_SCHEMA)
         find_contact.assert_called_once()
 
+    def sized(self, size):
+        research, score = self.list_score("B", "Acme raised a $20M Series B")
+        research["docs"].append({"label": "Trust and security page (direct)", "url": "https://acme.com/trust",
+                                 "text": "We encrypt data at rest and in transit."})
+        lead, _, find_contact = self.run_list(research, {**score, "size": size},
+                                              {"contact": "Priya Shah", "role": "CISO", "email": "p@acme.com"})
+        return lead, find_contact
+
+    def test_settings_show_the_size_band(self):
+        self.assertEqual(d.settings()["size_band"], {"band": [50, 200], "limits": [25, 250]})
+
+    def test_a_company_far_outside_the_size_band_is_not_a_lead(self):
+        for size in (600, 12):
+            lead, find_contact = self.sized(size)
+            self.assertEqual(lead["status"], "dropped", size)
+            self.assertIn(f"{size} employees", lead["evidence"])
+            find_contact.assert_not_called()                      # no Hunter credit on a company we drop
+
+    def test_just_outside_the_band_is_accepted_and_says_so(self):
+        for size in (45, 220):
+            lead, _ = self.sized(size)
+            self.assertEqual(lead["status"], "qualified", size)
+            self.assertIn(f"{size} employees", lead["evidence"])
+            self.assertIn("close to the 50–200", lead["evidence"])
+
+    def test_inside_the_band_or_unknown_size_changes_nothing(self):
+        for size in (120, 0):
+            lead, _ = self.sized(size)
+            self.assertEqual(lead["status"], "qualified", size)
+            self.assertNotIn("close to the 50–200", lead["evidence"])
+
     def test_unconfirmed_stage_never_spends_hunter(self):
         research, score = self.list_score("B", "Invented funding quote that is not in any source")
         lead, _, find_contact = self.run_list(research, score)
