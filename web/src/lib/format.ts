@@ -74,8 +74,8 @@ export const companyStatus: Record<CompanyStatus, { label: string; tone: Tone }>
 
 export const fetchLabels: Record<FetchMethod, string> = {
   plain: 'Direct fetch',
-  firecrawl: 'Firecrawl render',
-  empty: 'Empty after rendering',
+  firecrawl: 'Rendered (earlier run)',
+  empty: 'No text without JavaScript',
   api: 'Job board API',
   missing: 'Not found',
   blocked: 'Blocked by site',

@@ -1,11 +1,14 @@
 import json
-import os
 import tempfile
 import unittest
 import urllib.error
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
+
+import fetcher
 import scraper as s
 
 _errors = []
@@ -23,6 +26,7 @@ def tearDownModule():
         error.close()
 
 WORDS = " ".join(["word"] * 120)
+PUBLIC = "93.184.216.34"
 
 
 def page(body):
@@ -30,83 +34,114 @@ def page(body):
 
 
 class FakeWeb:
-    """Serve canned responses by URL and record every request."""
+    """A stand-in internet. Web pages (HTML strings, or a status code) are served to our own scraper
+    over HTTP; JSON (job-board APIs) is served through http_get. Every request is recorded."""
 
-    def __init__(self, pages, robots="", firecrawl=None):
-        self.pages, self.robots, self.firecrawl, self.calls = pages, robots, firecrawl, []
+    def __init__(self, pages, robots="", fail=()):
+        self.pages, self.robots, self.fail, self.calls = pages, robots, set(fail), []
 
-    def __call__(self, url, headers=None, limit=0, timeout=0, body=None):
+    def __call__(self, url, headers=None, limit=0, timeout=0, body=None):      # http_get: APIs only
         self.calls.append(url)
-        if url == s.FIRECRAWL_URL:
-            if self.firecrawl is None:
-                raise http_error(url, 402, "Payment Required")
-            return url, "utf-8", json.dumps(self.firecrawl).encode()
-        if url.endswith("/robots.txt"):
-            return url, "utf-8", self.robots.encode()
-        if url not in self.pages:
+        content = self.pages.get(url)
+        if not isinstance(content, (dict, list)):
             raise http_error(url, 404, "Not Found")
-        content = self.pages[url]
-        return url, "utf-8", (content if isinstance(content, str) else json.dumps(content)).encode()
+        return url, "utf-8", json.dumps(content).encode()
+
+    def handle(self, request):                                                   # our scraper's HTTP
+        url = str(request.url)
+        self.calls.append(url)
+        if url in self.fail:
+            raise httpx.ConnectError("connection refused", request=request)
+        if url.endswith("/robots.txt"):
+            return httpx.Response(200, text=self.robots, headers={"content-type": "text/plain"})
+        content = self.pages.get(url, 404)
+        if isinstance(content, int):
+            return httpx.Response(content, text="", headers={"content-type": "text/html"})
+        if not isinstance(content, str):
+            return httpx.Response(404)
+        return httpx.Response(200, text=content, headers={"content-type": "text/html; charset=utf-8"})
+
+
+def reader(web, resolve=lambda host: [PUBLIC]):
+    client = httpx.Client(transport=httpx.MockTransport(web.handle))
+    return fetcher.Scraper(client, s.USER_AGENT, sleep=lambda seconds: None, resolve=resolve)
+
+
+@contextmanager
+def serve(web, resolve=lambda host: [PUBLIC]):
+    with patch.object(s, "http_get", web), patch.object(s, "reader", reader(web, resolve), create=True):
+        yield web
 
 
 class ScraperTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.patches = [patch.object(s, "CACHE_PATH", Path(self.temp.name) / "cache.sqlite3"),
-                        patch.object(s, "FIRECRAWL_GAP", 0),
-                        patch.dict(os.environ, {"FIRECRAWL_API_KEY": "test-key"})]
+        self.patches = [patch.object(s, "CACHE_PATH", Path(self.temp.name) / "cache.sqlite3")]
         for p in self.patches:
             p.start()
-        s._robots.clear()
-        s.firecrawl_problem[0] = None
 
     def tearDown(self):
         for p in self.patches:
             p.stop()
         self.temp.cleanup()
 
-    def test_plain_fetch_strips_menus_and_keeps_links(self):
-        web = FakeWeb({"https://acme.com/": page('<a href="/careers">Careers</a> ' + WORDS)})
-        with patch.object(s, "http_get", web):
+    def test_pages_are_read_by_our_own_scraper(self):
+        with serve(FakeWeb({"https://acme.com/": page('<h2>Trust</h2><a href="/careers">Careers</a> ' + WORDS)})) as web:
             result = s.fetch_page("https://acme.com/")
         self.assertEqual(result["method"], "plain")
-        self.assertNotIn("Menu", result["text"])
+        self.assertIn("Trust Careers word", result["text"])
+        self.assertNotIn("#", result["text"])                    # heading marks are not page text
         self.assertIn("https://acme.com/careers", result["links"])
-        self.assertNotIn(s.FIRECRAWL_URL, web.calls)
+        self.assertIn("https://acme.com/", web.calls)
 
-    def test_thin_page_falls_back_to_firecrawl(self):
-        rendered = {"success": True, "data": {"markdown": "# Trust\n" + WORDS + " [Docs](https://acme.com/docs)",
-                                              "links": ["https://acme.com/docs"], "metadata": {"statusCode": 200}}}
-        web = FakeWeb({"https://acme.com/trust": page("<div id=root></div>")}, firecrawl=rendered)
-        with patch.object(s, "http_get", web):
-            result = s.fetch_page("https://acme.com/trust")
-        self.assertEqual(result["method"], "firecrawl")
-        self.assertIn("Docs", result["text"])
-        self.assertNotIn("](", result["text"])
-        self.assertIn("https://acme.com/docs", result["links"])
+    def test_page_with_no_text_without_javascript_is_empty_and_cached(self):
+        with serve(FakeWeb({"https://acme.com/trust": page("<div id=root></div>").replace("<nav>Menu Pricing Login</nav>", "").replace("© Acme", "")})) as web:
+            first = s.fetch_page("https://acme.com/trust")
+            again = s.fetch_page("https://acme.com/trust")
+        self.assertEqual((first["method"], first["text"]), ("empty", ""))
+        self.assertTrue(again["cached"])
+        self.assertEqual(web.calls.count("https://acme.com/trust"), 1)
 
-    def test_page_still_empty_after_rendering_is_not_evidence_and_is_cached(self):
-        not_found = {"success": True, "data": {"markdown": "Oops! Page not found. Go home.",
-                                               "links": [], "metadata": {"statusCode": 200}}}
-        web = FakeWeb({"https://acme.com/pricing": page("<div id=root></div>")}, firecrawl=not_found)
-        with patch.object(s, "http_get", web):
-            first = s.fetch_page("https://acme.com/pricing")
-            again = s.fetch_page("https://acme.com/pricing")
-        self.assertEqual(first["method"], "empty")
-        self.assertEqual(first["text"], "")
-        self.assertTrue(again["cached"])                      # no second Firecrawl credit
-        self.assertEqual(web.calls.count(s.FIRECRAWL_URL), 1)
+    def test_not_found_screen_served_as_a_page_is_not_evidence(self):
+        with serve(FakeWeb({"https://acme.com/pricing": "<html><body>Oops! Page not found. Go home.</body></html>"})):
+            result = s.fetch_page("https://acme.com/pricing")
+        self.assertEqual((result["method"], result["text"]), ("empty", ""))
 
     def test_short_real_page_is_kept_and_its_certification_found(self):
-        # Review finding: a 13-word trust page was emptied after Firecrawl, hiding a certification.
         short = "Acme is SOC 2 Type II certified and ISO 27001 certified. Request our report."
-        rendered = {"success": True, "data": {"markdown": short, "links": [], "metadata": {"statusCode": 200}}}
-        web = FakeWeb({"https://acme.com/trust": page(short)}, firecrawl=rendered)
-        with patch.object(s, "http_get", web):
+        with serve(FakeWeb({"https://acme.com/trust": f"<html><body><p>{short}</p></body></html>"})):
             result = s.fetch_page("https://acme.com/trust")
-        self.assertEqual(result["text"], short)
-        self.assertNotEqual(result["method"], "empty")
+        self.assertEqual((result["method"], result["text"]), ("plain", short))
         self.assertIn("SOC 2 Type II certified", s.certification(result["text"]))
+
+    def test_missing_page(self):
+        with serve(FakeWeb({})):
+            self.assertEqual(s.fetch_page("https://acme.com/pricing")["method"], "missing")
+
+    def test_bot_protection_is_respected_and_cached(self):
+        with serve(FakeWeb({"https://acme.com/": 403})) as web:
+            first = s.fetch_page("https://acme.com/")
+            s.fetch_page("https://acme.com/")
+        self.assertEqual(first["method"], "blocked")
+        self.assertEqual(web.calls.count("https://acme.com/"), 1)
+
+    def test_rate_limited_page_is_not_cached(self):
+        with serve(FakeWeb({"https://acme.com/pricing": 429})):
+            first = s.fetch_page("https://acme.com/pricing")
+        self.assertEqual(first["method"], "blocked")
+        self.assertIsNone(s.cached("https://acme.com/pricing"))     # tried again next run
+
+    def test_network_error_is_not_cached(self):
+        with serve(FakeWeb({}, fail={"https://acme.com/"})):
+            result = s.fetch_page("https://acme.com/")
+        self.assertEqual(result["method"], "error")
+        self.assertIsNone(s.cached("https://acme.com/"))
+
+    def test_internal_address_is_never_read(self):
+        with serve(FakeWeb({"https://acme.com/": page(WORDS)}), resolve=lambda host: ["10.0.0.5"]) as web:
+            result = s.fetch_page("https://acme.com/")
+        self.assertEqual(result["method"], "error")
+        self.assertEqual(web.calls, [])
 
     def test_certification_ignores_buttons_in_other_sentences(self):
         self.assertTrue(s.certification("Get started today. Acme is SOC 2 Type II certified."))
@@ -119,50 +154,16 @@ class ScraperTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 s.check_public(url)
 
-    def test_rate_limited_page_is_not_cached(self):
-        def limited(url, headers=None, limit=0, timeout=0, body=None):
-            if url.endswith("/robots.txt"):
-                return url, "utf-8", b""
-            raise http_error(url, 429, "Too Many Requests")
-        with patch.object(s, "http_get", limited):
-            first = s.fetch_page("https://acme.com/pricing")
-        self.assertEqual(first["method"], "blocked")
-        self.assertIsNone(s.cached("https://acme.com/pricing"))     # tried again next run
-
-    def test_missing_page_does_not_spend_firecrawl(self):
-        web = FakeWeb({})
-        with patch.object(s, "http_get", web):
-            result = s.fetch_page("https://acme.com/pricing")
-        self.assertEqual(result["method"], "missing")
-        self.assertNotIn(s.FIRECRAWL_URL, web.calls)
-
-    def test_no_key_keeps_thin_text_and_is_not_cached(self):
-        web = FakeWeb({"https://acme.com/trust": page("Loading")})
-        with patch.dict(os.environ, {"FIRECRAWL_API_KEY": ""}), patch.object(s, "http_get", web):
-            first = s.fetch_page("https://acme.com/trust")
-            s.fetch_page("https://acme.com/trust")
-        self.assertTrue(first["thin"])
-        self.assertNotIn(s.FIRECRAWL_URL, web.calls)
-        self.assertEqual(web.calls.count("https://acme.com/trust"), 2)   # retried, not cached
-
-    def test_used_up_credits_switch_firecrawl_off_for_the_run(self):
-        web = FakeWeb({"https://acme.com/a": page("Loading"), "https://acme.com/b": page("Loading")})
-        with patch.object(s, "http_get", web):
-            s.fetch_page("https://acme.com/a")
-            s.fetch_page("https://acme.com/b")
-        self.assertEqual(web.calls.count(s.FIRECRAWL_URL), 1)
-        self.assertIn("credits", s.firecrawl_problem[0])
-
     def test_robots_txt_is_respected(self):
         web = FakeWeb({"https://acme.com/careers": page(WORDS)}, robots="User-agent: *\nDisallow: /careers")
-        with patch.object(s, "http_get", web):
+        with serve(web):
             result = s.fetch_page("https://acme.com/careers")
         self.assertEqual(result["method"], "robots")
         self.assertNotIn("https://acme.com/careers", web.calls)
 
     def test_pages_are_cached(self):
         web = FakeWeb({"https://acme.com/": page(WORDS)})
-        with patch.object(s, "http_get", web):
+        with serve(web):
             s.fetch_page("https://acme.com/")
             again = s.fetch_page("https://acme.com/")
         self.assertTrue(again["cached"])
@@ -178,7 +179,7 @@ class ScraperTests(unittest.TestCase):
     def test_greenhouse_embed_is_read_from_public_api(self):
         api = "https://boards-api.greenhouse.io/v1/boards/acme/jobs"
         web = FakeWeb({api: {"jobs": [{"title": "Compliance Manager"}, {"title": "Backend Engineer"}]}})
-        with patch.object(s, "http_get", web):
+        with serve(web):
             board = s.job_board(["https://boards.greenhouse.io/embed/job_board?for=acme"])
         self.assertEqual(board["open_roles"], 2)
         self.assertEqual(board["security_roles"], 1)
@@ -190,7 +191,7 @@ class ScraperTests(unittest.TestCase):
             "https://acme.com/trust": page("Acme is SOC 2 Type II certified. " + WORDS),
             "https://acme.com/careers": page(WORDS),
         })
-        with patch.object(s, "http_get", web):
+        with serve(web):
             result = s.research_company("acme.com")
         self.assertIn("SOC 2", result["certified"])
         self.assertNotIn("https://acme.com/careers", web.calls)
@@ -202,7 +203,7 @@ class ScraperTests(unittest.TestCase):
             "https://acme.com/company/careers": page(WORDS),
             "https://acme.com/about": page("About Acme. " + WORDS),
         })
-        with patch.object(s, "http_get", web):
+        with serve(web):
             result = s.research_company("acme.com")
         urls = [entry["url"] for entry in result["log"]]
         self.assertEqual(urls.count("https://acme.com/company/careers"), 1)
@@ -216,7 +217,7 @@ class ScraperTests(unittest.TestCase):
             "https://api.lever.co/v0/postings/acme?mode=json": [{"text": "Head of Security"}],
             "https://acme.com/pricing": page("Enterprise plan with SSO. " + WORDS),
         })
-        with patch.object(s, "http_get", web):
+        with serve(web):
             result = s.research_company("acme.com")
         self.assertIsNone(result["certified"])
         self.assertEqual(result["open_roles"], 1)

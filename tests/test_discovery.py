@@ -387,13 +387,11 @@ class DiscoveryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 d.parse_domains([name])
 
-    def test_unread_reason_does_not_blame_a_key_that_is_set(self):
-        log = [{"url": "https://acme.com/", "method": "plain"}]
-        with patch.dict(os.environ, {"FIRECRAWL_API_KEY": "set"}):
-            self.assertEqual(d.unread_reason("acme.com", log), d.UNREAD_JS_WITH_KEY)
-        with patch.dict(os.environ, {"FIRECRAWL_API_KEY": ""}), patch.object(d.scraper, "firecrawl_problem", [None]):
-            self.assertIn("no Firecrawl key is set", d.unread_reason("acme.com", log))
-
+    def test_unread_reason_names_javascript_pages_without_any_paid_renderer(self):
+        log = [{"url": "https://acme.com/", "method": "empty"}]
+        self.assertEqual(d.unread_reason("acme.com", log), "its pages show no text without JavaScript")
+        self.assertNotIn("firecrawl", " ".join(d.UNREAD.values()).lower())
+        self.assertNotIn("firecrawl", d.settings()["providers"])
     def test_not_saas_is_dropped_without_hunter(self):
         research, score = self.list_score("B", "Acme raised a $20M Series B")
         lead, _, find_contact = self.run_list(research, {**score, "saas": False})
@@ -440,7 +438,7 @@ class DiscoveryTests(unittest.TestCase):
              patch.object(d, "find_contact") as find_contact:
             lead = d.list_pipeline(["acme.com"], [])[0]
         self.assertEqual(lead["status"], "fit_review")         # not "dropped" for missing evidence
-        self.assertIn("empty even after rendering; its robots.txt disallows", lead["evidence"])
+        self.assertIn("show no text without JavaScript; its robots.txt disallows", lead["evidence"])
         self.assertEqual(lead["site_unread"], d.unread_reason("acme.com", log))
         find_contact.assert_not_called()
 

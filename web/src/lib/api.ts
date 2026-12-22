@@ -85,7 +85,7 @@ export const useSettings = () => useRemote<Settings>('/api/settings');
 
 export const usePage = (url: string | null) => useRemote<CachedPage>(url ? '/api/page?url=' + encodeURIComponent(url) : null);
 
-/** Start a discovery run. Runs spend Gemini, Hunter and Firecrawl credits. */
+/** Start a discovery run. Runs spend Gemini and Hunter credits. */
 export async function startRun(mode: 'list' | 'live', listText = ''): Promise<number> {
   const response = await fetch('/api/discovery/run', {
     method: 'POST',

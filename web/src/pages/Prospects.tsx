@@ -279,8 +279,8 @@ function RunPanel({ onFinished }: { onFinished: () => void }) {
     }
     const message =
       mode === 'list'
-        ? `Research ${listSize(text)} websites? This uses Gemini, Firecrawl and Hunter credits.`
-        : 'Find companies in funding news? This uses Gemini, Hunter and Firecrawl credits.';
+        ? `Research ${listSize(text)} websites? This uses Gemini and Hunter credits.`
+        : 'Find companies in funding news? This uses Gemini and Hunter credits.';
     if (!window.confirm(message)) return;
     setBusy(true);
     try {

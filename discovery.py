@@ -401,7 +401,6 @@ def list_pipeline(domains, warnings):
     """The case's Monday list: research, score and find a contact for each given website."""
     if not os.environ.get("GEMINI_API_KEY"):
         raise ValueError("Set GEMINI_API_KEY before running discovery.")
-    scraper.firecrawl_problem[0] = None
     picked = [(brand(domain), None, None, domain) for domain in domains]
     with ThreadPoolExecutor(max_workers=SCORING_WORKERS) as pool:
         leads = list(pool.map(lambda item: evaluate_safely(item, warnings), picked))
@@ -411,7 +410,6 @@ def list_pipeline(domains, warnings):
 def live_pipeline(warnings):
     if not os.environ.get("GEMINI_API_KEY"):
         raise ValueError("Set GEMINI_API_KEY before running live discovery.")
-    scraper.firecrawl_problem[0] = None   # a new run may have a new key or fresh credits
     docs = []
     for label, url in FEEDS:
         try:
@@ -495,20 +493,15 @@ def why(error):
 
 
 UNREAD = {"robots": "its robots.txt disallows reading it", "blocked": "it blocks automated visitors",
-          "empty": "its pages were empty even after rendering", "missing": "its pages were not found",
-          "error": "network error", "plain": "its pages need JavaScript and no Firecrawl key is set"}
-UNREAD_JS_WITH_KEY = "its pages need JavaScript and Firecrawl could not render them"
+          "empty": "its pages show no text without JavaScript", "missing": "its pages were not found",
+          "error": "network error"}
 
 
 def unread_reason(domain, log):
     """Why none of the company's own pages gave any text, in plain words."""
     if not domain:
         return "no website was found for it"
-    def reason(method):
-        if method == "plain" and (os.environ.get("FIRECRAWL_API_KEY") or scraper.firecrawl_problem[0]):
-            return UNREAD_JS_WITH_KEY       # the key is set; the render failed or credits ran out
-        return UNREAD[method]
-    reasons = list(dict.fromkeys(reason(e["method"]) for e in log if e["method"] in UNREAD))
+    reasons = list(dict.fromkeys(UNREAD[e["method"]] for e in log if e["method"] in UNREAD))
     return "; ".join(reasons) or "no readable pages"
 
 
@@ -723,7 +716,6 @@ def snapshot(run_id=None):
     return {"runs": runs, "selected_run": selected, "leads": leads,
             "config": {"gemini": bool(os.environ.get("GEMINI_API_KEY")),
                        "hunter": bool(os.environ.get("HUNTER_API_KEY")),
-                       "firecrawl": bool(os.environ.get("FIRECRAWL_API_KEY")),
                        "schedule": ("Weekdays at 08:00 server local time"
                                     if os.environ.get("DISCOVERY_MODE") == "live" else "Manual runs only")}}
 
@@ -760,7 +752,6 @@ def settings():
         "model": os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL,
         "providers": {"gemini": bool(os.environ.get("GEMINI_API_KEY")),
                       "hunter": bool(os.environ.get("HUNTER_API_KEY")),
-                      "firecrawl": bool(os.environ.get("FIRECRAWL_API_KEY")),
                       "gmail": False, "calendar": False},
         "schedule": ("Weekdays at 08:00 server local time" if os.environ.get("DISCOVERY_MODE") == "live"
                      else "Manual runs only"),

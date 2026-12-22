@@ -71,7 +71,7 @@ export function Settings() {
                 ['Discovery', data.schedule],
                 ['Email replies', 'Checked every 10 seconds while a mailbox is connected'],
                 ['How to enable', 'Set DISCOVERY_MODE=live in .env: one funding-news run each weekday at 08:00'],
-                ['Credits', 'Each run uses Gemini, Hunter and Firecrawl free-tier quota'],
+                ['Credits', 'Each run uses Gemini and Hunter free-tier quota'],
               ]}
             />
           </Section>
@@ -156,7 +156,7 @@ function Guardrails({ s }: { s: SettingsData }) {
       <KeyValues
         rows={[
           ['Max pages per company', `${s.scraper.max_pages} (homepage included)`],
-          ['Firecrawl fallback', `Only for pages under ${s.scraper.thin_words} words after a direct fetch`],
+          ['Scraper', 'Our own (fetcher.py): reads the page’s HTML, no JavaScript, no paid service'],
           ['Text kept per page', `${s.scraper.page_chars.toLocaleString()} characters`],
           ['Cache', `${s.scraper.cache_days} days`],
           ['robots.txt', 'Respected'],
@@ -176,7 +176,6 @@ function Integrations({ s }: { s: SettingsData }) {
   const rows: [string, boolean, string, boolean?][] = [
     ['Gemini', s.providers.gemini, `Model ${s.model} · scoring and stage checks`],
     ['Hunter.io', s.providers.hunter, 'Contact lookup for confirmed Series A–C fits only'],
-    ['Firecrawl', s.providers.firecrawl, 'Renders JavaScript pages'],
     [
       mail || 'Email',
       Boolean(mail),

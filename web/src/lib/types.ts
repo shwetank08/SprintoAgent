@@ -2,6 +2,7 @@
 
 export type LeadStatus = 'qualified' | 'needs_contact' | 'fit_review' | 'dropped';
 export type Stage = 'A' | 'B' | 'C' | 'seed' | 'later' | 'public' | 'unknown' | string;
+/** 'firecrawl' only appears in runs from before our own scraper replaced it. */
 export type FetchMethod = 'plain' | 'firecrawl' | 'empty' | 'api' | 'missing' | 'blocked' | 'robots' | 'error';
 
 export interface ResearchEntry {
@@ -73,7 +74,7 @@ export interface DiscoverySnapshot {
   runs: Run[];
   selected_run: number | null;
   leads: Lead[];
-  config: { gemini: boolean; hunter: boolean; firecrawl: boolean; schedule: string };
+  config: { gemini: boolean; hunter: boolean; schedule: string };
 }
 
 export interface Settings {
@@ -88,7 +89,7 @@ export interface Settings {
   list_limit: number;
   model: string;
   /** mail: the connected mailbox's name ("Zoho Mail", "Gmail"), or "" while approvals go to the test outbox. */
-  providers: { gemini: boolean; hunter: boolean; firecrawl: boolean; gmail: boolean; calendar: boolean; mail: string; mail_address: string };
+  providers: { gemini: boolean; hunter: boolean; gmail: boolean; calendar: boolean; mail: string; mail_address: string };
   schedule: string;
 }
 

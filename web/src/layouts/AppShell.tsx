@@ -337,7 +337,7 @@ function Integrations({ collapsed }: { collapsed: boolean }) {
         <div
           className={`flex items-center gap-3 px-2 pt-1.5 text-[11px] text-faint ${collapsed ? "hidden" : ""}`}
         >
-          {(["gemini", "hunter", "firecrawl"] as const).map((k) => (
+          {(["gemini", "hunter"] as const).map((k) => (
             <span
               key={k}
               className="inline-flex items-center gap-1 capitalize"

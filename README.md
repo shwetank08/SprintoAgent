@@ -82,7 +82,7 @@ Each lead's details show the points, quote and reason for every signal, so the r
 2. **Careers page**, and any linked **Greenhouse, Lever or Ashby** board through its public job API, for open-role counts and security or compliance hiring.
 3. **Pricing** and **About** pages.
 
-Each page is fetched directly first. Only pages that come back nearly empty, because they need JavaScript, go to [Firecrawl](https://www.firecrawl.dev), which needs `FIRECRAWL_API_KEY` in `.env`. Without a key those pages keep their thin text and the run notes which ones were skipped. If Firecrawl rejects the key or the monthly credits run out, it is switched off for the rest of the run.
+Pages are read by our own scraper, `fetcher.py`, with no paid service. It reads each page's HTML into text and links, says who it is, obeys `robots.txt` and `Crawl-delay`, waits and tries once more when a site is busy (429 or 503), and only talks to public addresses, checked again at every redirect. It does not run JavaScript: a page that shows no text without it is marked **No text without JavaScript** and skipped, and the run says which ones.
 
 The scraper respects `robots.txt`, leaves pages behind bot protection (401, 403, 429) alone, and caches results for seven days in `data/growth.sqlite3`. Each lead's **Pages fetched** list shows what was read and how. To test one site without running discovery:
 
