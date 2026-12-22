@@ -296,6 +296,7 @@ class SlotRuleTests(unittest.TestCase):
 
     def test_gemini_errors_are_sorted_for_retries(self):
         error = urllib.error.HTTPError("u", 503, "busy", {}, None)
+        self.addCleanup(error.close)
         with patch.object(discovery, "gemini", side_effect=error):
             with self.assertRaises(TransientError):
                 reply_agent.gemini_classify("hi", [], "Acme")

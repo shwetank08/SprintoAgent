@@ -1,3 +1,4 @@
+import io
 import os
 import tempfile
 import time
@@ -13,6 +14,13 @@ HOMEPAGE_ONLY = {**NO_RESEARCH, "docs": [{"label": "Homepage (direct)", "url": "
 
 
 class DiscoveryTests(unittest.TestCase):
+    def http_error(self, url, code):
+        """An HTTPError that is closed when the test ends (an open one leaves a ResourceWarning)."""
+        import urllib.error
+        error = urllib.error.HTTPError(url, code, "test", {}, io.BytesIO())
+        self.addCleanup(error.close)
+        return error
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.path = patch.object(d, "DB_PATH", Path(self.temp.name) / "test.sqlite3")
@@ -106,7 +114,7 @@ class DiscoveryTests(unittest.TestCase):
         def fake_request(url, headers=None, body=None, **kwargs):
             calls.append(url)
             if len(calls) == 1:
-                raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+                raise self.http_error(url, 429)
             return reply
 
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
@@ -116,6 +124,93 @@ class DiscoveryTests(unittest.TestCase):
             self.assertEqual(d.gemini("hi", {}), {"ok": True})
         self.assertEqual(len(calls), 2)
         self.assertIn("gemini-3.5-flash-lite", calls[0])
+
+    def test_gemini_retries_when_busy_then_falls_back_to_a_second_model(self):
+        import json
+        import urllib.error
+        reply = json.dumps({"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]}).encode()
+        calls = []
+
+        def fake_request(url, headers=None, body=None, **kwargs):
+            calls.append(url)
+            if "gemini-3.5-flash-lite" in url:
+                raise self.http_error(url, 503)
+            return reply
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d, "request_bytes", side_effect=fake_request), \
+             patch.object(d, "GEMINI_GAP", 0), patch.object(d.time, "sleep"):
+            os.environ.pop("GEMINI_MODEL", None)
+            os.environ.pop("GEMINI_FALLBACK_MODEL", None)
+            try:
+                result = d.gemini("hi", {})
+            except urllib.error.HTTPError as error:
+                result = f"raised HTTP {error.code}"
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(len(calls), 3)                       # main model twice, then the fallback
+        self.assertIn("gemini-3.1-flash-lite", calls[2])
+
+    def test_gemini_does_not_retry_a_bad_request_and_reports_when_all_models_are_busy(self):
+        import urllib.error
+
+        def fake_request(url, headers=None, body=None, **kwargs):
+            raise self.http_error(url, code)
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d, "request_bytes", side_effect=fake_request) as request, \
+             patch.object(d, "GEMINI_GAP", 0), patch.object(d.time, "sleep"):
+            code = 400
+            with self.assertRaises(urllib.error.HTTPError):
+                d.gemini("hi", {})
+            self.assertEqual(request.call_count, 1)
+            code = 503
+            with self.assertRaises(urllib.error.HTTPError) as raised:
+                d.gemini("hi", {})
+            self.assertEqual(raised.exception.code, 503)
+            self.assertEqual(request.call_count, 1 + 4)       # 2 tries on each of 2 models
+
+    NEWS = [{"label": "Test", "url": "https://example.com/a", "text": "Published 2026-12-01. Beta launches a new app."},
+            {"label": "Test", "url": "https://example.com/b", "text": "Published 2026-12-02. Gamma opens an office."},
+            {"label": "Test", "url": "https://example.com/c", "text": "Published 2026-12-03. Acme raises $20M in Series A funding."}]
+
+    def run_news(self, candidates):
+        """Run the funding-news pipeline on NEWS with the given model candidates; return (picked, prompt, warnings)."""
+        picked, prompts, warnings = [], [], []
+
+        def fake_gemini(prompt, schema):
+            prompts.append(prompt)
+            return {"companies": candidates}
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d, "read_feed", side_effect=[list(self.NEWS), [], []]), \
+             patch.object(d, "gemini", side_effect=fake_gemini), \
+             patch.object(d, "find_domain", return_value="acme.com"), \
+             patch.object(d, "evaluate_safely", side_effect=lambda item, w: picked.append(item)):
+            d.live_pipeline(warnings)
+        return picked, prompts[0], warnings
+
+    def test_news_company_is_kept_when_the_model_miscounts_its_source(self):
+        picked, _, _ = self.run_news([{"name": "Acme", "stage": "A", "source_index": 0,
+                                       "quote": "Acme raises $20M in Series A funding"}])
+        self.assertEqual([item[0] for item in picked], ["Acme"])
+        self.assertEqual(picked[0][2]["url"], "https://example.com/c")     # the article that holds the quote
+
+    def test_each_news_item_is_numbered_for_the_model(self):
+        _, prompt, _ = self.run_news([])
+        self.assertIn('"index": 2', prompt)                                 # the model reads numbers, not counts
+
+    def test_an_invented_funding_quote_is_skipped_with_a_warning(self):
+        picked, _, warnings = self.run_news([{"name": "Acme", "stage": "C", "source_index": 2,
+                                              "quote": "Acme raises $90M in Series C funding"}])
+        self.assertEqual(picked, [])
+        self.assertTrue(any("not found in any article" in w for w in warnings), warnings)
+
+    def test_a_quote_with_a_miscounted_index_is_found_in_its_real_article(self):
+        docs = [{"text": "Other news about a product launch"}, {"text": "Published 2026-12-01. Acme raises $20M in Series A funding"}]
+        self.assertEqual(d.locate("Acme raises $20M in Series A", docs, 0), 1)      # model said 0, quote is in 1
+        self.assertEqual(d.locate("Acme raises $20M in Series A", docs, 1), 1)
+        self.assertIsNone(d.locate("Acme raises $90M in Series C", docs, 1))      # invented quote: rejected
+        self.assertIsNone(d.locate("short", docs, 1))
 
     def test_gemini_calls_are_spaced(self):
         with patch.object(d, "GEMINI_GAP", 0.05):
@@ -151,6 +246,7 @@ class DiscoveryTests(unittest.TestCase):
         import urllib.error
         body = io.BytesIO(json.dumps({"error": {"message": "Quota exceeded for requests per minute."}}).encode())
         limited = urllib.error.HTTPError("https://x", 429, "Too Many Requests", {}, body)
+        self.addCleanup(limited.close)
         self.assertIn("rate limit", d.why(limited))
         self.assertIn("Quota exceeded", d.why(limited))
         self.assertIn("not valid JSON", d.why(json.JSONDecodeError("x", "", 0)))

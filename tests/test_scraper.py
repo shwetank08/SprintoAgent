@@ -8,6 +8,20 @@ from unittest.mock import patch
 
 import scraper as s
 
+_errors = []
+
+
+def http_error(url, code, message):
+    """An HTTPError closed after the tests (an open one leaves a ResourceWarning)."""
+    error = urllib.error.HTTPError(url, code, message, {}, None)
+    _errors.append(error)
+    return error
+
+
+def tearDownModule():
+    for error in _errors:
+        error.close()
+
 WORDS = " ".join(["word"] * 120)
 
 
@@ -25,12 +39,12 @@ class FakeWeb:
         self.calls.append(url)
         if url == s.FIRECRAWL_URL:
             if self.firecrawl is None:
-                raise urllib.error.HTTPError(url, 402, "Payment Required", {}, None)
+                raise http_error(url, 402, "Payment Required")
             return url, "utf-8", json.dumps(self.firecrawl).encode()
         if url.endswith("/robots.txt"):
             return url, "utf-8", self.robots.encode()
         if url not in self.pages:
-            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            raise http_error(url, 404, "Not Found")
         content = self.pages[url]
         return url, "utf-8", (content if isinstance(content, str) else json.dumps(content)).encode()
 
@@ -109,7 +123,7 @@ class ScraperTests(unittest.TestCase):
         def limited(url, headers=None, limit=0, timeout=0, body=None):
             if url.endswith("/robots.txt"):
                 return url, "utf-8", b""
-            raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+            raise http_error(url, 429, "Too Many Requests")
         with patch.object(s, "http_get", limited):
             first = s.fetch_page("https://acme.com/pricing")
         self.assertEqual(first["method"], "blocked")
