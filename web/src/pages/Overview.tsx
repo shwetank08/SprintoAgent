@@ -66,7 +66,7 @@ export function Overview() {
           </Link>
         }
       />
-      <div className="space-y-5 px-5 py-5 lg:px-8">
+      <div className="space-y-5 px-4 py-4 sm:px-5 sm:py-5 lg:px-8">
         {error && (
           <div role="alert" className="rounded-md border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-[13px] text-rose-200">
             {error} Start it with <code className="num">python server.py</code>.

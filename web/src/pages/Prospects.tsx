@@ -100,11 +100,11 @@ export function Prospects() {
           </button>
         }
       />
-      <div className="space-y-4 px-5 py-5 lg:px-8">
+      <div className="space-y-4 px-4 py-4 sm:px-5 sm:py-5 lg:px-8">
         <RunPanel onFinished={reload} />
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-56 flex-1 sm:max-w-xs">
+          <div className="relative w-full sm:w-auto sm:min-w-56 sm:flex-1 lg:max-w-xs">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint" strokeWidth={1.5} aria-hidden="true" />
             <input
               type="search"
@@ -141,8 +141,40 @@ export function Prospects() {
               {leads.length ? 'Clear the search or status filter.' : 'Paste a Monday list above, or find companies in funding news.'}
             </EmptyState>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] text-left text-[13px]">
+            <>
+            <ul className="divide-y divide-line lg:hidden" aria-label="Prospects">
+              {rows.map((l) => {
+                const cert = certification(l);
+                return (
+                  <li key={l.id} className="[content-visibility:auto]">
+                    <Link to={`/prospects/${l.id}`} className="interactive block px-4 py-3 active:bg-white/4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-ink">{l.name}</div>
+                          <div className="num truncate text-[12px] text-faint">{l.domain || 'domain unknown'}</div>
+                        </div>
+                        <ScoreBar score={l.score} compact />
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <Pill tone={leadStatus[l.status]?.tone ?? 'zinc'}>{leadStatus[l.status]?.label ?? l.status}</Pill>
+                        <Pill>{stageText(l.stage)}</Pill>
+                        <Pill tone={cert.tone} title={cert.detail}>
+                          {cert.label}
+                        </Pill>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-3 text-[12px] text-faint">
+                        <span className="truncate">{l.role || 'No decision-maker yet'}</span>
+                        <span className="num shrink-0">
+                          {pagesRead(l)}/{maxPages} pages · {formatDate(l.run_started)}
+                        </span>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full text-left text-[13px]">
                 <thead className="border-b border-line text-[12px] text-faint">
                   <tr>
                     {header('name', 'Company', 'pl-4')}
@@ -154,9 +186,9 @@ export function Prospects() {
                     <th scope="col" className="px-3 py-2 font-medium">
                       Decision-Maker
                     </th>
-                    {header('pages', 'Pages')}
+                    {header('pages', 'Pages', 'hidden xl:table-cell')}
                     {header('status', 'Status')}
-                    {header('date', 'Researched', 'pr-4')}
+                    {header('date', 'Researched', 'hidden pr-4 xl:table-cell')}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -190,7 +222,7 @@ export function Prospects() {
                             <span className="text-faint">—</span>
                           )}
                         </td>
-                        <td className="num px-3 py-2 whitespace-nowrap text-muted">
+                        <td className="num hidden px-3 py-2 whitespace-nowrap text-muted xl:table-cell">
                           {pagesRead(l)}
                           <span className="text-faint">
                             {' '}
@@ -200,13 +232,14 @@ export function Prospects() {
                         <td className="px-3 py-2">
                           <Pill tone={leadStatus[l.status]?.tone ?? 'zinc'}>{leadStatus[l.status]?.label ?? l.status}</Pill>
                         </td>
-                        <td className="num py-2 pr-4 pl-3 whitespace-nowrap text-[12px] text-faint">{formatDate(l.run_started)}</td>
+                        <td className="num hidden py-2 pr-4 pl-3 whitespace-nowrap text-[12px] text-faint xl:table-cell">{formatDate(l.run_started)}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
         <p className="text-[12px] text-faint">
@@ -270,16 +303,18 @@ function RunPanel({ onFinished }: { onFinished: () => void }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="interactive flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-white/3"
+        className="interactive flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-white/3"
       >
         {running ? (
           <Loader2 className="size-4 animate-spin text-accent motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" />
         ) : (
           <Play className="size-4 text-faint" strokeWidth={1.5} aria-hidden="true" />
         )}
+        <span className="flex min-w-0 flex-col lg:flex-row lg:items-center lg:gap-3">
         <span className="font-medium text-ink">Run Discovery</span>
         <span className="truncate text-[12px] text-faint">
           {running ? 'A run is in progress…' : latest ? `Last run #${latest.id} · ${formatDateTime(latest.started)} · ${latest.status}` : 'No runs yet'}
+        </span>
         </span>
         <ChevronDown className={`ml-auto size-4 text-faint ${open ? 'rotate-180' : ''}`} strokeWidth={1.5} aria-hidden="true" />
       </button>
@@ -300,7 +335,7 @@ function RunPanel({ onFinished }: { onFinished: () => void }) {
               spellCheck={false}
               autoComplete="off"
               placeholder={'acme.com\nhttps://www.example.io\n…'}
-              className="field num resize-y text-[12.5px]"
+              className="field num resize-y lg:text-[12.5px]"
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button type="button" className="btn btn-primary" disabled={!canRun} onClick={() => run('list')}>

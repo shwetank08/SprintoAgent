@@ -37,14 +37,14 @@ export function ProspectDetail() {
 
   return (
     <>
-      <header className="border-b border-line px-5 py-4 lg:px-8">
-        <Link to="/prospects" className="interactive inline-flex items-center gap-1 text-[12px] text-faint hover:text-muted">
+      <header className="border-b border-line px-4 py-4 sm:px-5 lg:px-8">
+        <Link to="/prospects" className="interactive -ml-1 inline-flex min-h-10 items-center gap-1 px-1 text-[13px] text-faint hover:text-muted lg:min-h-0 lg:text-[12px]">
           <ArrowLeft className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> Prospects
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-2.5">
-          <h1 className="text-[17px] font-semibold text-ink">{lead.name}</h1>
+          <h1 className="text-[20px] font-semibold text-ink lg:text-[17px]">{lead.name}</h1>
           {lead.domain && (
-            <ExternalLink href={`https://${lead.domain}`} className="num text-[12px]">
+            <ExternalLink href={`https://${lead.domain}`} className="num inline-flex min-h-10 items-center text-[12px] lg:min-h-0">
               {lead.domain}
             </ExternalLink>
           )}
@@ -79,7 +79,7 @@ export function ProspectDetail() {
         </p>
       </header>
 
-      <div className="space-y-5 px-5 py-5 lg:px-8">
+      <div className="space-y-5 px-4 py-4 sm:px-5 sm:py-5 lg:px-8">
         <div className="grid gap-4 xl:grid-cols-3">
           <StageRubric lead={lead} settings={settings} />
           <ScoreRubric lead={lead} settings={settings} />
@@ -230,7 +230,7 @@ function Trace({ lead, maxPages }: { lead: Lead; maxPages: number }) {
                   type="button"
                   onClick={() => setSelected(e.url)}
                   aria-current={selected === e.url ? 'true' : undefined}
-                  className={`interactive flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left ${selected === e.url ? 'bg-white/6' : 'hover:bg-white/3'}`}
+                  className={`interactive flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-left lg:min-h-0 lg:py-1.5 ${selected === e.url ? 'bg-white/6' : 'hover:bg-white/3'}`}
                 >
                   <span className="num w-4 text-[11px] text-faint">{i + 1}</span>
                   <span className="num min-w-0 flex-1 truncate text-[12px] text-ink">{pathOf(e.url)}</span>

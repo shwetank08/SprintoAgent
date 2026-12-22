@@ -47,7 +47,7 @@ export function Learning() {
           </span>
         }
       />
-      <div className="space-y-5 px-5 py-5 lg:px-8">
+      <div className="space-y-5 px-4 py-4 sm:px-5 sm:py-5 lg:px-8">
         <Section title="Disagreement Score" aside={enough ? 'Per review, with running average' : `Trend shown after ${MIN_REVIEWS} reviews`}>
           <div className="h-56 px-2 pt-3 pb-1">
             <ResponsiveContainer width="100%" height="100%">
@@ -88,7 +88,7 @@ export function Learning() {
                   placeholder="Search pairs…"
                   aria-label="Search correction pairs"
                   autoComplete="off"
-                  className="field h-7 w-40 py-0 pl-7 text-[12px]"
+                  className="field h-10 w-full py-0 pl-8 sm:w-48 lg:h-7 lg:w-40 lg:pl-7 lg:text-[12px]"
                 />
               </div>
             }
@@ -126,20 +126,20 @@ function WeeklyTable() {
   const weeks = weeklyScores(ws.logs);
   return (
     <div className="overflow-x-auto border-t border-line">
-      <table className="w-full min-w-[480px] text-left text-[12px]">
+      <table className="w-full text-left text-[12px]">
         <thead className="text-faint">
           <tr>
             <th scope="col" className="px-4 py-2 font-medium">Week</th>
-            <th scope="col" className="px-3 py-2 font-medium">Role</th>
+            <th scope="col" className="hidden px-3 py-2 font-medium sm:table-cell">Role</th>
             <th scope="col" className="px-3 py-2 text-right font-medium">Reviews</th>
-            <th scope="col" className="px-4 py-2 text-right font-medium">Avg. disagreement</th>
+            <th scope="col" className="px-4 py-2 text-right font-medium">Disagreement</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
           {weeks.map((w) => (
             <tr key={w.week + w.role}>
               <td className="px-4 py-1.5 text-muted">{weekLabel(w.week)}</td>
-              <td className="px-3 py-1.5 text-muted">{w.role || '—'}</td>
+              <td className="hidden px-3 py-1.5 text-muted sm:table-cell">{w.role || '—'}</td>
               <td className="num px-3 py-1.5 text-right text-muted">{w.n}</td>
               <td className="num px-4 py-1.5 text-right text-ink">{w.n >= MIN_REVIEWS ? w.score : <span className="text-faint">needs {MIN_REVIEWS}</span>}</td>
             </tr>
@@ -172,7 +172,7 @@ function DiffView({ log }: { log: ReviewLog }) {
                 type="button"
                 onClick={() => setMode(m)}
                 aria-pressed={mode === m}
-                className={`interactive h-6 rounded px-2 text-[12px] capitalize ${mode === m ? 'bg-white/8 text-ink' : 'text-faint hover:text-muted'}`}
+                className={`interactive h-9 rounded px-3 text-[13px] capitalize lg:h-6 lg:px-2 lg:text-[12px] ${mode === m ? 'bg-white/8 text-ink' : 'text-faint hover:text-muted'}`}
               >
                 {m}
               </button>

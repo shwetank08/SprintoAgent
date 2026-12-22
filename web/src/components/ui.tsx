@@ -36,10 +36,10 @@ export function ScoreBar({ score, compact = false }: { score: number; compact?: 
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-5 py-4 lg:px-8">
+    <header className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-4 py-4 sm:px-5 lg:px-8">
       <div className="min-w-0">
-        <h1 className="text-[17px] font-semibold text-ink">{title}</h1>
-        {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
+        <h1 className="text-[20px] font-semibold text-ink lg:text-[17px]">{title}</h1>
+        {description && <p className="mt-0.5 text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -49,8 +49,8 @@ export function PageHeader({ title, description, actions }: { title: string; des
 export function Section({ title, aside, children, className = '' }: { title: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`card ${className}`}>
-      <div className="flex min-h-10 items-center justify-between gap-3 border-b border-line px-4 py-2">
-        <h2 className="text-[13px] font-medium text-ink">{title}</h2>
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-line px-4 py-2">
+        <h2 className="font-medium text-ink lg:text-[13px]">{title}</h2>
         {aside && <div className="flex items-center gap-2 text-[12px] text-faint">{aside}</div>}
       </div>
       {children}
@@ -62,8 +62,8 @@ export function EmptyState({ icon: Icon, title, children, action }: { icon: Luci
   return (
     <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
       <Icon className="size-5 text-faint" strokeWidth={1.5} aria-hidden="true" />
-      <p className="text-[13px] font-medium text-ink">{title}</p>
-      {children && <div className="max-w-md text-[13px] text-muted">{children}</div>}
+      <p className="font-medium text-ink">{title}</p>
+      {children && <div className="max-w-md text-muted">{children}</div>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   );

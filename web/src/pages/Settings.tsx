@@ -21,8 +21,8 @@ export function Settings() {
   return (
     <>
       <PageHeader title="Settings" description="The rules the agent runs with, read from the server." />
-      <div className="border-b border-line px-5 lg:px-8">
-        <div role="tablist" aria-label="Settings sections" className="-mb-px flex gap-4 overflow-x-auto">
+      <div className="border-b border-line">
+        <div role="tablist" aria-label="Settings sections" className="-mb-px flex gap-5 overflow-x-auto px-4 [scrollbar-width:none] sm:px-5 lg:px-8">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -32,16 +32,16 @@ export function Settings() {
               aria-selected={tab === t.id}
               aria-controls={`panel-${t.id}`}
               onClick={() => setParams({ tab: t.id }, { replace: true })}
-              className={`interactive h-10 shrink-0 border-b-2 text-[13px] ${tab === t.id ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}
+              className={`interactive h-11 shrink-0 border-b-2 text-[14px] lg:h-10 lg:text-[13px] ${tab === t.id ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}
             >
               {t.label}
             </button>
           ))}
         </div>
       </div>
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-4 px-5 py-5 lg:px-8">
-        <p className="flex items-center gap-2 text-[12px] text-faint">
-          <Info className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-4 px-4 py-4 sm:px-5 sm:py-5 lg:px-8">
+        <p className="text-[12px] text-faint">
+          <Info className="mr-1.5 inline size-3.5 -translate-y-px" strokeWidth={1.5} aria-hidden="true" />
           Read-only: these values come from <code className="num text-muted">discovery.py</code> and <code className="num text-muted">scraper.py</code>. Change them there and restart
           the server.
         </p>

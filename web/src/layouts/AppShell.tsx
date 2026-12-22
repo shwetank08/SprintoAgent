@@ -1,6 +1,6 @@
-import { CalendarDays, ChevronsLeft, ChevronsRight, Mail, Menu, Search, X } from 'lucide-react';
+import { CalendarDays, ChevronsLeft, ChevronsRight, Mail, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
 import { CommandPalette } from '../components/CommandPalette';
 import { NAV } from '../components/nav';
 import { Kbd } from '../components/ui';
@@ -11,12 +11,9 @@ const COLLAPSE_KEY = 'sprinto-sidebar-collapsed';
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const location = useLocation();
 
   useEffect(() => localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0'), [collapsed]);
-  useEffect(() => setMobileOpen(false), [location.pathname]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -34,46 +31,36 @@ export function AppShell() {
         Skip to Main Content
       </a>
 
-      {/* Mobile top bar */}
-      <div className="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between border-b border-line bg-base/95 px-3 lg:hidden">
-        <button type="button" className="btn btn-ghost h-8 px-2" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
-          <Menu className="size-4" strokeWidth={1.5} aria-hidden="true" />
-        </button>
+      {/* Phones and tablets (the default): a slim top bar and a bottom tab bar. */}
+      <header className="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between border-b border-line bg-base/95 pr-1 pl-4 backdrop-blur-sm lg:hidden">
         <Brand />
-        <button type="button" className="btn btn-ghost h-8 px-2" onClick={() => setPaletteOpen(true)} aria-label="Search">
-          <Search className="size-4" strokeWidth={1.5} aria-hidden="true" />
-        </button>
-      </div>
-      {mobileOpen && <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={() => setMobileOpen(false)} aria-hidden="true" />}
+        <div className="flex items-center">
+          <GmailDot />
+          <button type="button" className="btn btn-ghost" onClick={() => setPaletteOpen(true)} aria-label="Search">
+            <Search className="size-4" strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+      <TabBar />
 
       <aside
         aria-label="Sidebar"
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-line bg-surface lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
-          collapsed ? 'lg:w-14' : 'lg:w-60'
-        } w-60 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-surface lg:flex ${collapsed ? 'w-14' : 'w-60'}`}
       >
-        <div className={`flex h-12 items-center border-b border-line ${collapsed ? 'lg:justify-center' : 'justify-between px-3'}`}>
-          <span className={collapsed ? 'lg:hidden' : ''}>
-            <Brand />
-          </span>
-          {collapsed && <BrandMark />}
-          <button type="button" className="btn btn-ghost h-7 px-1.5 lg:hidden" onClick={() => setMobileOpen(false)} aria-label="Close navigation">
-            <X className="size-4" strokeWidth={1.5} aria-hidden="true" />
-          </button>
-        </div>
+        <div className={`flex h-12 items-center border-b border-line ${collapsed ? 'justify-center' : 'px-3'}`}>{collapsed ? <BrandMark /> : <Brand />}</div>
 
         <div className="p-2">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
             className={`interactive flex h-8 w-full items-center gap-2 rounded-md border border-line bg-base px-2 text-[13px] text-faint hover:border-line-strong hover:text-muted ${
-              collapsed ? 'lg:justify-center' : ''
+              collapsed ? 'justify-center' : ''
             }`}
             aria-label="Search or jump (Ctrl K)"
           >
             <Search className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span className={`flex-1 text-left ${collapsed ? 'lg:hidden' : ''}`}>Search or jump…</span>
-            <span className={`flex gap-0.5 ${collapsed ? 'lg:hidden' : ''}`}>
+            <span className={`flex-1 text-left ${collapsed ? 'hidden' : ''}`}>Search or jump…</span>
+            <span className={`flex gap-0.5 ${collapsed ? 'hidden' : ''}`}>
               <Kbd>Ctrl</Kbd>
               <Kbd>K</Kbd>
             </span>
@@ -87,7 +74,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className={`interactive mt-1 hidden h-8 w-full items-center gap-2 rounded-md px-2 text-[12px] text-faint hover:bg-white/5 hover:text-muted lg:flex ${collapsed ? 'justify-center' : ''}`}
+            className={`interactive mt-1 flex h-8 w-full items-center gap-2 rounded-md px-2 text-[12px] text-faint hover:bg-white/5 hover:text-muted ${collapsed ? 'justify-center' : ''}`}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {collapsed ? <ChevronsRight className="size-4" strokeWidth={1.5} aria-hidden="true" /> : <ChevronsLeft className="size-4" strokeWidth={1.5} aria-hidden="true" />}
@@ -96,7 +83,7 @@ export function AppShell() {
         </div>
       </aside>
 
-      <main id="main" tabIndex={-1} className="min-w-0 flex-1 pt-12 outline-none lg:pt-0">
+      <main id="main" tabIndex={-1} className="min-w-0 flex-1 pt-12 pb-[calc(3.5rem+env(safe-area-inset-bottom))] outline-none lg:pt-0 lg:pb-0">
         <Outlet />
       </main>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
@@ -118,9 +105,57 @@ function Brand() {
   return (
     <span className="flex items-center gap-2" translate="no">
       <BrandMark />
-      <span className="text-[13px] font-semibold tracking-tight text-ink">Sprinto</span>
+      <span className="text-[14px] font-semibold tracking-tight text-ink lg:text-[13px]">Sprinto</span>
       <span className="text-[12px] text-faint">Outbound Agent</span>
     </span>
+  );
+}
+
+/** Bottom tab bar for phones and tablets: every page one thumb-tap away. */
+function TabBar() {
+  const { ws } = useWorkspace();
+  const pending = ws.companies.filter((c) => c.status === 'pending').length;
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
+    >
+      {NAV.map(({ to, label, short, icon: Icon }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={to === '/'}
+          aria-label={label}
+          className={({ isActive }) =>
+            `interactive relative flex h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium ${isActive ? 'text-ink' : 'text-faint hover:text-muted'}`
+          }
+        >
+          {({ isActive }) => (
+            <>
+              <Icon className={`size-5 ${isActive ? 'text-accent' : ''}`} strokeWidth={1.5} aria-hidden="true" />
+              <span className="max-w-full truncate px-0.5">{short}</span>
+              {to === '/review' && pending > 0 && (
+                <span className="num absolute top-1.5 left-1/2 ml-1.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 text-white">{pending}</span>
+              )}
+            </>
+          )}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+/** Gmail connection at a glance in the phone header (the sidebar shows it on desktop). */
+function GmailDot() {
+  const { data } = useSettings();
+  const on = Boolean(data?.providers?.gmail);
+  return (
+    <NavLink to="/settings?tab=integrations" className="btn btn-ghost" aria-label={`Gmail: ${on ? 'Connected' : 'Not connected'}`} title={`Gmail: ${on ? 'Connected' : 'Not connected'}`}>
+      <span className="relative">
+        <Mail className="size-4" strokeWidth={1.5} aria-hidden="true" />
+        <span className={`absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full ring-2 ring-base ${on ? 'bg-emerald-400' : 'bg-zinc-500'}`} aria-hidden="true" />
+      </span>
+    </NavLink>
   );
 }
 
@@ -136,7 +171,7 @@ function Nav({ collapsed }: { collapsed: boolean }) {
           end={to === '/'}
           title={collapsed ? label : undefined}
           className={({ isActive }) =>
-            `interactive flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] ${collapsed ? 'lg:justify-center' : ''} ${
+            `interactive flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] ${collapsed ? 'justify-center' : ''} ${
               isActive ? 'bg-white/6 text-ink' : 'text-muted hover:bg-white/4 hover:text-ink'
             }`
           }
@@ -144,9 +179,9 @@ function Nav({ collapsed }: { collapsed: boolean }) {
           {({ isActive }) => (
             <>
               <Icon className={`size-4 shrink-0 ${isActive ? 'text-accent' : ''}`} strokeWidth={1.5} aria-hidden="true" />
-              <span className={`flex-1 truncate ${collapsed ? 'lg:sr-only' : ''}`}>{label}</span>
+              <span className={`flex-1 truncate ${collapsed ? 'sr-only' : ''}`}>{label}</span>
               {to === '/review' && pending > 0 && (
-                <span className={`num rounded bg-accent-soft px-1.5 text-[11px] text-indigo-200 ${collapsed ? 'lg:hidden' : ''}`}>{pending}</span>
+                <span className={`num rounded bg-accent-soft px-1.5 text-[11px] text-indigo-200 ${collapsed ? 'hidden' : ''}`}>{pending}</span>
               )}
             </>
           )}
@@ -170,18 +205,18 @@ function Integrations({ collapsed }: { collapsed: boolean }) {
           to="/settings?tab=integrations"
           key={label}
           title={`${label}: ${state}`}
-          className={`interactive flex h-8 items-center gap-2 rounded-md px-2 text-[12px] text-muted hover:bg-white/4 ${collapsed ? 'lg:justify-center' : ''}`}
+          className={`interactive flex h-8 items-center gap-2 rounded-md px-2 text-[12px] text-muted hover:bg-white/4 ${collapsed ? 'justify-center' : ''}`}
         >
           <span className="relative">
             <Icon className="size-4" strokeWidth={1.5} aria-hidden="true" />
             <span className={`absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full ring-2 ring-surface ${on ? 'bg-emerald-400' : 'bg-zinc-500'}`} aria-hidden="true" />
           </span>
-          <span className={`flex-1 ${collapsed ? 'lg:sr-only' : ''}`}>{label}</span>
-          <span className={`text-faint ${collapsed ? 'lg:hidden' : ''}`}>{state}</span>
+          <span className={`flex-1 ${collapsed ? 'sr-only' : ''}`}>{label}</span>
+          <span className={`text-faint ${collapsed ? 'hidden' : ''}`}>{state}</span>
         </NavLink>
       ))}
       {p && (
-        <div className={`flex items-center gap-3 px-2 pt-1.5 text-[11px] text-faint ${collapsed ? 'lg:hidden' : ''}`}>
+        <div className={`flex items-center gap-3 px-2 pt-1.5 text-[11px] text-faint ${collapsed ? 'hidden' : ''}`}>
           {(['gemini', 'hunter', 'firecrawl'] as const).map((k) => (
             <span key={k} className="inline-flex items-center gap-1 capitalize" title={`${k}: ${p[k] ? 'key set' : 'no key'}`}>
               <span className={`size-1.5 rounded-full ${p[k] ? 'bg-emerald-400' : 'bg-zinc-600'}`} aria-hidden="true" />

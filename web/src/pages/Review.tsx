@@ -142,7 +142,8 @@ export function Review() {
   const locked = selected?.status !== 'pending';
 
   return (
-    <div className="flex h-[calc(100dvh-3rem)] flex-col lg:h-dvh">
+    <div className="flex h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom))] flex-col lg:h-dvh">
+      <div className={detailOpenOnMobile && selected ? 'hidden md:block' : ''}>
       <PageHeader
         title="Review Queue"
         description="The human gate: nothing is sent without your decision."
@@ -161,6 +162,7 @@ export function Review() {
           </span>
         }
       />
+      </div>
 
       {queue.length === 0 && !selected ? (
         <EmptyState
@@ -208,8 +210,8 @@ export function Review() {
           {selected && (
             <div className={`min-w-0 flex-1 md:flex ${detailOpenOnMobile ? 'flex' : 'hidden'}`}>
               <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-                <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
-                  <button type="button" className="btn btn-ghost h-7 px-1.5 md:hidden" onClick={() => setDetailOpenOnMobile(false)} aria-label="Back to queue">
+                <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
+                  <button type="button" className="btn btn-ghost px-1.5 md:hidden" onClick={() => setDetailOpenOnMobile(false)} aria-label="Back to queue">
                     <ArrowLeft className="size-4" strokeWidth={1.5} aria-hidden="true" />
                   </button>
                   <h2 className="text-[15px] font-semibold text-ink">{selected.name}</h2>
@@ -219,7 +221,7 @@ export function Review() {
                   <ScoreBar score={total(selected)} />
                   <button
                     type="button"
-                    className="btn btn-ghost ml-auto hidden h-7 px-2 xl:inline-flex"
+                    className="btn btn-ghost ml-auto hidden px-2 xl:inline-flex"
                     onClick={() => setShowEvidence((s) => !s)}
                     aria-pressed={showEvidence}
                   >
@@ -228,7 +230,7 @@ export function Review() {
                   </button>
                 </div>
 
-                <div className="space-y-4 px-5 py-4">
+                <div className="space-y-4 px-4 py-4 sm:px-5">
                   <div className="card divide-y divide-line text-[13px]">
                     <Field label="From">
                       Growth Lead{' '}
@@ -271,7 +273,7 @@ export function Review() {
                       rows={12}
                       spellCheck
                       aria-invalid={error?.field === 'draft'}
-                      className="field min-h-64 resize-y font-mono text-[12.5px] leading-[1.65]"
+                      className="field min-h-64 resize-y font-mono leading-[1.65] [field-sizing:content] lg:text-[12.5px] lg:[field-sizing:fixed]"
                     />
                   </div>
 
@@ -336,7 +338,7 @@ export function Review() {
                           {error.message}
                         </p>
                       )}
-                      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+                      <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center">
                         <button type="button" className="btn btn-primary" onClick={() => submit('approved')} disabled={dirty || busy}>
                           <Check className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
                           {gmail ? 'Approve & Send via Gmail' : 'Approve to Test Outbox'}
@@ -347,7 +349,7 @@ export function Review() {
                         </button>
                         <button
                           type="button"
-                          className="btn btn-danger ml-auto"
+                          className="btn btn-danger sm:ml-auto"
                           onClick={() => {
                             if (window.confirm(`Reject the draft for ${selected.name}? The decision is recorded.`)) submit('rejected');
                           }}

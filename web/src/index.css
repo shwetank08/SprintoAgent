@@ -26,13 +26,15 @@
     background: var(--color-base);
     /* Focused or scrolled-to elements stay clear of the sticky mobile header. */
     scroll-padding-top: 64px;
+    scroll-padding-bottom: 80px;   /* and clear of the bottom tab bar */
     -webkit-tap-highlight-color: transparent;
   }
   @media (pointer: fine) {
     html { overscroll-behavior: none; }
   }
   body {
-    @apply bg-base font-sans text-[13px] leading-5 text-ink antialiased;
+    /* Mobile first: 14px on phones, the denser 13px from the lg breakpoint up. */
+    @apply bg-base font-sans text-[14px] leading-5 text-ink antialiased lg:text-[13px];
     font-feature-settings: 'cv11', 'ss01';
   }
   h1, h2, h3 { text-wrap: balance; @apply tracking-tight; }
@@ -51,14 +53,16 @@
 @layer components {
 
   .btn {
-    @apply interactive inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-line bg-surface-2 px-3 text-[13px] font-medium text-ink whitespace-nowrap hover:border-line-strong hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50;
+    /* 40px tall on touch screens, 32px from lg up. */
+    @apply interactive inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-md border border-line bg-surface-2 px-3.5 text-[14px] font-medium text-ink whitespace-nowrap hover:border-line-strong hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50 lg:h-8 lg:min-w-8 lg:px-3 lg:text-[13px];
   }
   .btn-primary { @apply border-transparent bg-accent text-white hover:border-transparent hover:bg-accent-hover; }
   .btn-danger { @apply text-rose-300 hover:border-rose-400/30 hover:bg-rose-500/10; }
   .btn-ghost { @apply border-transparent bg-transparent text-muted hover:border-transparent hover:bg-white/5 hover:text-ink; }
 
   .field {
-    @apply interactive w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-[13px] text-ink placeholder:text-faint hover:border-line-strong focus:border-accent focus:outline-none;
+    /* 16px text on phones so iOS does not zoom in when a field is tapped. */
+    @apply interactive w-full rounded-md border border-line bg-surface px-3 py-2 text-[16px] text-ink placeholder:text-faint hover:border-line-strong focus:border-accent focus:outline-none lg:px-2.5 lg:py-1.5 lg:text-[13px];
   }
   .label { @apply text-[11px] font-medium tracking-wide text-faint uppercase; }
   .num { @apply font-mono tabular-nums; }
