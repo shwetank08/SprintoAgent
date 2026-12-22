@@ -68,6 +68,8 @@ CREATE TABLE IF NOT EXISTS messages (
     direction TEXT NOT NULL CHECK (direction IN ('out','in')),
     subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL,
     intent TEXT,
+    reason TEXT NOT NULL DEFAULT '',           -- inbound: why the agent chose that label
+    quote TEXT NOT NULL DEFAULT '',            -- inbound: the reply's exact words that decided it
     sent_key TEXT UNIQUE,                     -- outbound only: the same key is never sent twice
     provider_message_id TEXT UNIQUE,          -- inbound only: the same reply is never processed twice
     created TEXT NOT NULL
@@ -115,6 +117,10 @@ MIN_REVIEWS = 5
 def init():
     with discovery.connect() as db:
         db.executescript(SCHEMA)
+        have = {row[1] for row in db.execute("PRAGMA table_info(messages)")}
+        for column in ("reason", "quote"):                 # databases made before these columns existed
+            if column not in have:
+                db.execute(f"ALTER TABLE messages ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
 
 
 def now():

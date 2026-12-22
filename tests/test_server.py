@@ -59,6 +59,22 @@ class ServerTests(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_replies_are_checked_whenever_a_mailbox_is_connected(self):
+        class Stop:                      # lets the loop run once, then stops it
+            def __init__(self):
+                self.waits = 0
+
+            def wait(self, seconds):
+                self.waits += 1
+                return self.waits > 1
+
+        polled = []
+        fake_agent = type("A", (), {"poll": lambda self: polled.append(1)})()
+        with patch.object(server.adapters, "mail_connected", return_value=True), \
+             patch.object(server, "agent", return_value=fake_agent):
+            server.poll_mail(Stop(), every=1)
+        self.assertEqual(polled, [1])
+
     def test_static_files_are_gzipped_and_revalidated(self):
         conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
         try:
@@ -98,6 +114,11 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(sum(s["max"] for s in settings["signals"]), 100)
         self.assertFalse(settings["providers"]["gmail"])                 # not built: never claimed
+        self.assertIn("mail", settings["providers"])                     # the connected mailbox's name, or ""
+        status, body = self.request("GET", "/api/live")
+        live = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(sorted(live), ["counters", "log", "meetings", "operator", "providers", "recipient", "threads", "workspace"])
         status, body = self.request("GET", "/api/leads")
         self.assertEqual((status, json.loads(body)), (200, {"leads": []}))
         status, _ = self.request("GET", "/api/page?url=file:///etc/passwd")

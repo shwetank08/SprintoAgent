@@ -6,7 +6,7 @@ import { emptyWorkspace, inWorkspace, loadWorkspace, STORAGE_KEY } from './works
 export interface DecisionThread {
   id: number;
   status: 'waiting' | 'escalated' | 'booked' | 'closed';
-  provider: 'gmail' | 'local';
+  provider: 'gmail' | 'zoho' | 'email' | 'local';
   escalation: string;
 }
 

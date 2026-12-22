@@ -1,12 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import './index.css';
 import { AppShell } from './layouts/AppShell';
 import { ToastProvider, WorkspaceProvider } from './lib/store';
-import { Overview } from './pages/Overview';
+import { Live } from './pages/Live';
 
-// Pages other than Overview load on first visit; the chart library only loads with the Feedback Loop.
+// Pages other than Live (the home page) load on first visit; the chart library only loads with the Feedback Loop.
 const page = (load: () => Promise<{ Component: React.ComponentType }>) => ({ lazy: load });
 const Review = page(() => import('./pages/Review').then((m) => ({ Component: m.Review })));
 const Prospects = page(() => import('./pages/Prospects').then((m) => ({ Component: m.Prospects })));
@@ -21,7 +21,8 @@ const router = createBrowserRouter([
     path: '/',
     element: <AppShell />,
     children: [
-      { index: true, element: <Overview /> },
+      { index: true, element: <Live /> },
+      { path: 'overview', element: <Navigate to="/" replace /> },   // the old Overview is now part of Live
       { path: 'review', ...Review },
       { path: 'prospects', ...Prospects },
       { path: 'prospects/:id', ...ProspectDetail },

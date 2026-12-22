@@ -168,12 +168,13 @@ Two changes from before:
 ## Demo Day rules
 
 - **Fixed recipient:** every email (`propose_time`, outreach) and calendar invite (`book_meeting`) goes to `info@dayoneconsulting.in`, set once as `RECIPIENT` in `reply_agent.py`. The researched contact is kept for the greeting and the dashboard only.
-- **Fast replies:** the evaluation bot answers within seconds, so open conversations are checked in Gmail every 10 seconds (`GMAIL_POLL_SECONDS`), and the agent runs as soon as a reply is found.
+- **Fast replies:** the evaluation bot answers within seconds, so open conversations are checked in the mailbox every 10 seconds (`GMAIL_POLL_SECONDS`), and the agent runs as soon as a reply is found.
 
 ## Connections
 
 | Service | Without it | With it |
 |---|---|---|
+| Email: Zoho or any SMTP/IMAP mailbox (app password) | Approved emails go to the local test outbox; replies are pasted in by hand | Approved emails are sent from that address; replies are found in the inbox every 10 seconds by their reply headers or subject; a booked call is confirmed by email with a calendar invite (.ics) |
 | Gmail (OAuth) | Approved emails go to the local test outbox; replies are pasted in by hand | Approved emails are sent from the Growth Lead's Gmail; replies are read from the same thread every 10 seconds |
 | Google Calendar (OAuth) | Free/busy comes only from meetings this app booked | Free/busy and bookings use the Growth Lead's real calendar |
 | CRM | The `crm_log` table is the record | A CRM adapter can be added; the case does not name one |

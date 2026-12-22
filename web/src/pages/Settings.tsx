@@ -49,7 +49,7 @@ export function Settings() {
           Read-only: these values come from <code className="num text-muted">discovery.py</code> and <code className="num text-muted">scraper.py</code>. Change them there and restart
           the server.
         </p>
-        {error && <p className="text-[13px] text-rose-300">{error}</p>}
+        {error && <p className="text-[13px] text-rose-700">{error}</p>}
         {!data ? (
           !error && (
             <p className="flex items-center gap-2 text-muted">
@@ -69,7 +69,7 @@ export function Settings() {
             <KeyValues
               rows={[
                 ['Discovery', data.schedule],
-                ['Gmail replies', 'Checked every 10 seconds while Gmail is connected'],
+                ['Email replies', 'Checked every 10 seconds while a mailbox is connected'],
                 ['How to enable', 'Set DISCOVERY_MODE=live in .env: one funding-news run each weekday at 08:00'],
                 ['Credits', 'Each run uses Gemini, Hunter and Firecrawl free-tier quota'],
               ]}
@@ -170,30 +170,47 @@ function Guardrails({ s }: { s: SettingsData }) {
   );
 }
 
-const google = (name: string) => name.startsWith('Gmail') || name.startsWith('Google');
-
 function Integrations({ s }: { s: SettingsData }) {
-  const rows: [string, boolean, string][] = [
+  const mail = s.providers.mail;
+  // [name, on, note, is a connection (else an API key)]
+  const rows: [string, boolean, string, boolean?][] = [
     ['Gemini', s.providers.gemini, `Model ${s.model} · scoring and stage checks`],
     ['Hunter.io', s.providers.hunter, 'Contact lookup for confirmed Series A–C fits only'],
     ['Firecrawl', s.providers.firecrawl, 'Renders JavaScript pages'],
-    ['Gmail (OAuth)', s.providers.gmail, s.providers.gmail ? 'Approvals send from your Gmail; replies are checked every 10 seconds' : 'Not connected: approvals go to the test outbox'],
-    ['Google Calendar', s.providers.calendar, s.providers.calendar ? 'Free/busy and bookings use your calendar' : 'Not connected: only meetings booked here count as busy'],
+    [
+      mail || 'Email',
+      Boolean(mail),
+      mail
+        ? `Approvals send from ${s.providers.mail_address || `your ${mail}`}; replies are checked every 10 seconds`
+        : 'Not connected: approvals go to the test outbox',
+      true,
+    ],
+    [
+      'Calendar',
+      Boolean(s.providers.calendar || mail),
+      s.providers.calendar
+        ? 'Google Calendar: free/busy and bookings use your calendar'
+        : mail
+          ? 'Booked calls are emailed as calendar invites (.ics); busy times are the meetings booked here'
+          : 'Not connected: only meetings booked here count as busy',
+      true,
+    ],
   ];
   return (
     <Section title="Integrations">
       <ul className="divide-y divide-line">
-        {rows.map(([name, on, note]) => (
+        {rows.map(([name, on, note, connection]) => (
           <li key={name} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <span className="w-36 font-medium text-ink">{name}</span>
-            <Pill tone={on ? 'emerald' : 'zinc'}>{google(name) ? (on ? 'Connected' : 'Not connected') : on ? 'Key set' : 'No key'}</Pill>
+            <Pill tone={on ? 'emerald' : 'zinc'}>{connection ? (on ? 'Connected' : 'Not connected') : on ? 'Key set' : 'No key'}</Pill>
             <span className="text-[12px] text-faint">{note}</span>
           </li>
         ))}
       </ul>
       <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">
-        Keys live in the git-ignored .env file and are read when the server starts. To connect Gmail and Calendar, run{' '}
-        <code className="num text-muted">python adapters.py connect</code> once (README: Connect Gmail and Calendar), then restart the server.
+        Keys live in the git-ignored .env file and are read when the server starts. To connect email, set{' '}
+        <code className="num text-muted">MAIL_ADDRESS</code> and <code className="num text-muted">MAIL_PASSWORD</code> (an app password) in .env, then restart
+        the server.
       </p>
     </Section>
   );

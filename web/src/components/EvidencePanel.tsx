@@ -44,7 +44,7 @@ export function EvidencePanel({ lead, maxPages = 6 }: { lead: Evidence; maxPages
             ))}
           </ol>
         )}
-        {lead.site_unread && <p className="mt-2 text-[12px] text-amber-300">Website could not be read: {lead.site_unread}.</p>}
+        {lead.site_unread && <p className="mt-2 text-[12px] text-amber-800">Website could not be read: {lead.site_unread}.</p>}
       </div>
 
       {lead.stage_quote && (

@@ -106,15 +106,26 @@ The full table design is in [docs/reply-agent-design.md](docs/reply-agent-design
 
 After you approve a draft, the reply agent ([reply_agent.py](reply_agent.py), built with LangGraph) takes over the conversation. Its design, the five decisions (tools, state, edges, retry table, framework) and the database are written up in **[docs/reply-agent-design.md](docs/reply-agent-design.md)**. Print the graph the code actually builds with `python reply_agent.py`.
 
-- **Tools:** `check_calendar`, `propose_time` (sends email), `book_meeting`, `update_crm`. Reading the reply is done by Gemini Flash-Lite.
+- **Tools:** `check_calendar`, `propose_time` (sends email), `book_meeting`, `confirm_meeting` (emails a calendar invite), `update_crm`. Reading the reply is done by Gemini Flash-Lite.
 - **Booking rules:** 30-minute calls, weekdays 10:00–18:00 IST, never back to back (30 minutes free on each side), up to 3 times per email, a person takes over after 3 rounds.
 - **Fixed recipient (Demo Day rule):** every email and calendar invite goes to `info@dayoneconsulting.in`, set as `RECIPIENT` in [reply_agent.py](reply_agent.py). The contact the research found is only used for the greeting and shown in the dashboard; no real prospect is ever emailed.
 - **Safety:** an email is never sent twice for the same step, a time is only booked if it was offered and is still free, and anything the agent cannot handle safely is handed to you on the Replies page.
 - **Memory:** LangGraph saves each conversation's state in the same SQLite file, so a thread can wait days for a reply and resume.
 
-Without Google connected, approved emails go to the local **test outbox**, you paste replies in on the Replies page, and the calendar only knows meetings booked here. The CRM is the `crm_log` table until a CRM is chosen (the case does not name one).
+Without a mailbox connected, approved emails go to the local **test outbox**, you paste replies in on the Replies page, and the calendar only knows meetings booked here. The CRM is the `crm_log` table until a CRM is chosen (the case does not name one).
 
-### Connect Gmail and Calendar
+### Connect email (Zoho or any provider)
+
+The agent sends through SMTP and reads replies through IMAP, signed in with an **app password**. No developer console is needed.
+
+1. In Zoho Mail, open **Settings → Mail Accounts → IMAP** and turn **IMAP access** on.
+2. In your Zoho account security settings, create an **app-specific password** named `Sprinto Agent`.
+3. In `.env`, set `MAIL_ADDRESS` to your Zoho address and `MAIL_PASSWORD` to the app password. Zoho accounts on zoho.com (not zoho.in) also set `MAIL_SMTP_HOST=smtp.zoho.com` and `MAIL_IMAP_HOST=imap.zoho.com`.
+4. Restart the server. Approvals now send from that address, replies are picked up within about 10 seconds, and a booked call is confirmed by email with a calendar invite (`.ics`) that Google, Outlook and Apple Calendar can add. `python adapters.py` shows the status.
+
+The inbox is opened read-only, so the agent never marks mail as read. Replies are matched to a conversation by their reply headers, or by subject when a mail client drops them. Other providers work the same way: set the two host names to theirs.
+
+### Connect Gmail and Calendar instead
 
 1. In [Google Cloud Console](https://console.cloud.google.com), create a project.
 2. Under **APIs & Services → Library**, enable the **Gmail API** and the **Google Calendar API**.

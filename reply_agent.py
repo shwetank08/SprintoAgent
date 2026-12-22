@@ -39,6 +39,7 @@ RETRY_TABLE = {
     "propose_time": 2,      # sends email: fewer tries, and the send key stops duplicates
     "send_outreach": 2,
     "book_meeting": 3,
+    "confirm_meeting": 2,   # sends email with the calendar invite
     "update_crm": 3,
 }
 BACKOFF = [1, 2]
@@ -55,6 +56,8 @@ class AgentState(TypedDict, total=False):
     contact_email: str
     latest_reply: str
     reply_status: str          # one of INTENTS, or 'none' before the first reply
+    reply_reason: str          # why the reply got that label
+    reply_quote: str           # the reply's exact words that decided it ('' if the model's quote was not in the reply)
     calendar_checked: bool     # free slots are fresh; propose_time refuses to run without this
     free_slots: list           # ISO times from check_calendar
     times_proposed: list       # ISO times offered in the latest round; acceptance is matched only to these
@@ -136,8 +139,10 @@ REPLY_SCHEMA = {
         "intent": {"type": "string", "enum": INTENTS},
         "option": {"type": "integer", "description": "Number of the offered time they accepted, or 0"},
         "requested_time": {"type": "string", "description": "ISO 8601 time with +05:30 they asked for, or empty"},
+        "reason": {"type": "string", "description": "One sentence: why this intent"},
+        "quote": {"type": "string", "description": "The reply's exact words that decided it, copied verbatim"},
     },
-    "required": ["intent", "option", "requested_time"],
+    "required": ["intent", "option", "requested_time", "reason", "quote"],
 }
 
 
@@ -161,6 +166,7 @@ Classify the reply into exactly one intent:
 
 If they name one specific day and time, give it as ISO 8601 with +05:30 in "requested_time", otherwise "".
 Use option 0 unless the intent is accepted.
+Give a one-sentence "reason", and in "quote" copy the reply's exact words that decided the intent.
 
 Reply:
 \"\"\"{reply[:4000]}\"\"\""""
@@ -213,16 +219,16 @@ class ReplyAgent:
 
     # ---------------------------------------------------------------- Decision 1: tools
 
-    def _send(self, thread_id, key, subject, body):
+    def _send(self, thread_id, key, subject, body, invite=None):
         """Send once per key. A key already in the outbox is never sent again, even after a crash or retry."""
         with discovery.connect() as db:
             if db.execute("SELECT 1 FROM messages WHERE sent_key=?", (key,)).fetchone():
                 return None
             row = db.execute("SELECT provider_thread_id FROM threads WHERE id=?", (thread_id,)).fetchone()
-        sent = self.mailbox.send(RECIPIENT, subject, body, key, row["provider_thread_id"])
+        sent = self.mailbox.send(RECIPIENT, subject, body, key, row["provider_thread_id"], **({"invite": invite} if invite else {}))
         with discovery.connect() as db:
-            db.execute("""INSERT INTO messages (thread_id, direction, subject, body, sent_key, created)
-                          VALUES (?,?,?,?,?,?)""", (thread_id, "out", subject, body, key, store.now()))
+            db.execute("""INSERT INTO messages (thread_id, direction, subject, body, sent_key, provider_message_id, created)
+                          VALUES (?,?,?,?,?,?,?)""", (thread_id, "out", subject, body, key, sent.get("message_id"), store.now()))
             db.execute("UPDATE threads SET provider_thread_id=COALESCE(provider_thread_id, ?), updated=? WHERE id=?",
                        (sent.get("thread_ref"), store.now(), thread_id))
         return sent
@@ -235,7 +241,11 @@ class ReplyAgent:
         except ToolFailed as failed:
             return {"reply_status": "unclear", "escalation": f"The reply could not be read automatically ({failed.error}). Please read it."}
         intent = result.get("intent") if result.get("intent") in INTENTS else "unclear"
-        update = {"reply_status": intent, "chosen_slot": "", "requested_time": "", "escalation": "", "slot_taken": False}
+        quote = (result.get("quote") or "").strip()
+        if " ".join(quote.lower().split()) not in " ".join(state.get("latest_reply", "").lower().split()):
+            quote = ""                                   # not the prospect's words: never shown as if it were
+        update = {"reply_status": intent, "chosen_slot": "", "requested_time": "", "escalation": "", "slot_taken": False,
+                  "reply_reason": (result.get("reason") or "").strip()[:300], "reply_quote": quote[:300]}
         requested = (result.get("requested_time") or "").strip()
         try:
             if requested and datetime.fromisoformat(requested).tzinfo:
@@ -324,7 +334,23 @@ class ReplyAgent:
             db.execute("INSERT INTO meetings (thread_id, start, end, event_id, booking_key, created) VALUES (?,?,?,?,?,?)",
                        (tid, start.isoformat(), end.isoformat(), event_id, key, store.now()))
             db.execute("UPDATE proposals SET status='accepted' WHERE thread_id=? AND start=?", (tid, start.isoformat()))
+        if not getattr(self.calendar, "sends_invites", False):
+            self._confirm(state, start, end, key)
         return {"meeting_status": "booked", "last_event": f"booked {label(state['chosen_slot'])}"}
+
+    def _confirm(self, state, start, end, key):
+        """Email the confirmation with a calendar invite. The meeting stays booked if this email fails."""
+        tid = state["thread_id"]
+        first = (state.get("contact_name") or "").split(" ")[0] or "there"
+        body = (f"Hi {first},\n\nConfirmed: {label(start.isoformat())} for 30 minutes. "
+                "The calendar invite is attached.\n\nLooking forward to it.")
+        invite = adapters.calendar_invite(start, end, f"Sprinto × {state.get('company', '')}",
+                                          getattr(self.mailbox, "address", "") or "agent@sprinto-agent", RECIPIENT, key)
+        try:
+            self.call_tool(tid, "confirm_meeting", lambda: self._send(
+                tid, f"{key}:confirm", f"Re: Compliance at {state.get('company', '')}", body, invite))
+        except ToolFailed:
+            pass   # logged in tool_attempts; the booking itself is done
 
     def escalate(self, state):
         return {"last_event": f"handed to a person: {state.get('escalation', '')}"}
@@ -418,7 +444,8 @@ class ReplyAgent:
                 fresh = not app.get_state(config).values
                 run_input = {"thread_id": thread_id, "company": thread["company"], "contact_name": thread["contact_name"] or "",
                              "contact_email": thread["contact_email"] or "", "latest_reply": text, "escalation": "",
-                             "last_event": "", "chosen_slot": "", "requested_time": "", "slot_taken": False}
+                             "last_event": "", "chosen_slot": "", "requested_time": "", "slot_taken": False,
+                             "reply_reason": "", "reply_quote": ""}
                 if fresh:
                     run_input.update(reply_status="none", calendar_checked=False, free_slots=[], times_proposed=[],
                                      all_proposed=[], reply_round=0, meeting_status="none", crm_logged=True)
@@ -426,7 +453,8 @@ class ReplyAgent:
             finally:
                 conn.close()
             with discovery.connect() as db:
-                db.execute("UPDATE messages SET intent=? WHERE id=?", (state.get("reply_status"), message_id))
+                db.execute("UPDATE messages SET intent=?, reason=?, quote=? WHERE id=?",
+                           (state.get("reply_status"), state.get("reply_reason", ""), state.get("reply_quote", ""), message_id))
             status = ("escalated" if state.get("escalation") else "booked" if state.get("meeting_status") == "booked"
                       else "closed" if state.get("reply_status") in ("not_interested", "wrong_person") else "waiting")
             self._set_thread(thread_id, status=status, escalation=state.get("escalation", ""),
@@ -442,15 +470,20 @@ class ReplyAgent:
         self._set_thread(thread_id, status="waiting", escalation="")
 
     def poll(self):
-        """Fetch new replies from Gmail for every waiting thread. Returns how many were processed."""
+        """Fetch new replies from the connected mailbox for every waiting thread. Returns how many were processed."""
         if not self.mailbox.connected:
             return 0
         with discovery.connect() as db:
-            threads = db.execute("SELECT id, provider_thread_id FROM threads WHERE status='waiting' AND provider='gmail' "
-                                 "AND provider_thread_id IS NOT NULL").fetchall()
+            threads = db.execute("SELECT id, provider_thread_id FROM threads WHERE status='waiting' AND provider=? "
+                                 "AND provider_thread_id IS NOT NULL", (self.mailbox.name,)).fetchall()
+            sent = {t["id"]: db.execute("SELECT provider_message_id, subject FROM messages WHERE thread_id=? AND "
+                                        "direction='out' ORDER BY id", (t["id"],)).fetchall() for t in threads}
         handled = 0
         for thread in threads:
-            for reply in self.mailbox.fetch_replies(thread["provider_thread_id"]):
+            ours = sent[thread["id"]]
+            ids = [m["provider_message_id"] for m in ours if m["provider_message_id"]]
+            subject = ours[0]["subject"] if ours else ""
+            for reply in self.mailbox.fetch_replies(thread["provider_thread_id"], message_ids=ids, subject=subject):
                 if self.receive_reply(thread["id"], reply["text"], reply["id"]) is not None:
                     handled += 1
         return handled
@@ -498,6 +531,52 @@ def list_threads():
                                  ("crm_log", "id"), ("tool_attempts", "id")):
                 t[table] = [dict(r) for r in db.execute(f"SELECT * FROM {table} WHERE thread_id=? ORDER BY {order}", (t["id"],))]
     return threads
+
+
+INTENT_LABELS = {"interested": "Interested", "counter_proposed": "Asked for other times", "accepted": "Accepted a time",
+                 "not_interested": "Not interested", "out_of_office": "Out of office", "wrong_person": "Wrong person",
+                 "unclear": "Unclear"}
+
+
+def live_summary():
+    """What the Live page shows besides the threads: counters, the action log and meetings."""
+    threads = list_threads()
+    log, reply_gaps, sent, replies = [], [], 0, 0
+    for t in threads:
+        company, messages = t["company"], t["messages"]
+        booked = [{"at": m["created"], "text": f"Booked {company} for {label(m['start'])}", "kind": "booked"}
+                  for m in t["meetings"]]
+        for i, m in enumerate(messages):
+            if m["direction"] == "out":
+                sent += 1
+                key = m["sent_key"] or ""
+                if key.endswith(":confirm"):
+                    log.extend(booked)            # the booking happens just before its confirmation email
+                    booked = []
+                text = (f"Sent first email to {company}" if key.endswith(":outreach")
+                        else f"Sent calendar invite to {t['contact'] or company} ({company})" if key.endswith(":confirm")
+                        else f"Replied to {company}")
+                log.append({"at": m["created"], "text": text, "kind": "sent"})
+                continue
+            replies += 1
+            name = INTENT_LABELS.get(m["intent"] or "", "being read")
+            log.append({"at": m["created"], "text": f"Read {company} reply: {name}", "kind": "read"})
+            answer = next((n for n in messages[i + 1:] if n["direction"] == "out"), None)
+            if answer:
+                reply_gaps.append((datetime.fromisoformat(answer["created"]) - datetime.fromisoformat(m["created"])).total_seconds())
+            elif i == len(messages) - 1 and t["status"] == "closed":
+                log.append({"at": t["updated"], "text": f"Deliberately did not reply to {company} ({name})", "kind": "silent"})
+            elif i == len(messages) - 1 and t["status"] == "escalated":
+                log.append({"at": t["updated"], "text": f"Handed {company} to a person: {t['escalation']}", "kind": "escalated"})
+        log.extend(booked)                        # booked through a calendar that sends its own invite
+    # newest first. Entries are built in the order things happened, which breaks ties within one second.
+    log = [entry for _, _, entry in sorted(((e["at"], n, e) for n, e in enumerate(log)), key=lambda x: x[:2], reverse=True)]
+    meetings = [{"company": t["company"], "contact": t["contact"] or "", "start": m["start"],
+                 "invite": "sent" if any((x["sent_key"] or "").endswith(":confirm") for x in t["messages"]) else "calendar"}
+                for t in threads for m in t["meetings"]]
+    return {"counters": {"emails_sent": sent, "replies": replies, "meetings": len(meetings),
+                         "reply_seconds": round(sum(reply_gaps) / len(reply_gaps), 1) if reply_gaps else None},
+            "log": log[:50], "meetings": meetings}
 
 
 def graph_mermaid():

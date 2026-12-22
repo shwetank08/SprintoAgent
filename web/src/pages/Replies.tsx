@@ -55,12 +55,14 @@ export function Replies() {
         description="The reply agent reads each answer, checks the calendar, proposes times, books the call and updates the CRM."
         actions={
           <span className="flex flex-wrap items-center gap-1.5">
-            <Pill tone={providers?.gmail ? 'emerald' : 'zinc'}>{providers?.gmail ? 'Gmail connected' : 'Test outbox'}</Pill>
-            <Pill tone={providers?.calendar ? 'emerald' : 'zinc'}>{providers?.calendar ? 'Google Calendar' : 'Local calendar'}</Pill>
+            <Pill tone={providers?.mail ? 'emerald' : 'zinc'}>{providers?.mail ? `${providers.mail} connected` : 'Test outbox'}</Pill>
+            <Pill tone={providers?.calendar ? 'emerald' : 'zinc'}>
+              {providers?.calendar ? 'Google Calendar' : providers?.mail ? 'Invites by email' : 'Local calendar'}
+            </Pill>
           </span>
         }
       />
-      {error && <p className="px-4 pt-4 text-rose-300 sm:px-5 lg:px-8 lg:text-[13px]">{error}</p>}
+      {error && <p className="px-4 pt-4 text-rose-700 sm:px-5 lg:px-8 lg:text-[13px]">{error}</p>}
       {loading && !data ? (
         <p className="flex items-center gap-2 px-4 py-8 text-muted sm:px-5 lg:px-8">
           <Loader2 className="size-4 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" /> Loading conversations…
@@ -69,7 +71,7 @@ export function Replies() {
         <div className="grid gap-4 px-4 py-4 sm:gap-5 sm:px-5 sm:py-5 lg:grid-cols-[1fr_300px] lg:px-8 xl:grid-cols-[1fr_320px]">
           <Section title="Conversations">
             <EmptyState icon={Inbox} title="No conversations yet" action={<Link to="/review" className="btn">Open Review Queue</Link>}>
-              Approving a draft sends it ({providers?.gmail ? 'from your Gmail' : 'to the test outbox'}) and starts a conversation here.
+              Approving a draft sends it ({providers?.mail ? `from ${providers.mail}` : 'to the test outbox'}) and starts a conversation here.
             </EmptyState>
           </Section>
           <Rules data={data} />
@@ -84,7 +86,7 @@ export function Replies() {
                     type="button"
                     onClick={() => setParams({ thread: String(t.id) }, { replace: true })}
                     aria-current={t.id === selected?.id ? 'true' : undefined}
-                    className={`interactive block min-h-12 w-full px-4 py-2.5 text-left ${t.id === selected?.id ? 'bg-white/5 shadow-[inset_2px_0_0_var(--color-accent)]' : 'hover:bg-white/3'}`}
+                    className={`interactive block min-h-12 w-full px-4 py-2.5 text-left ${t.id === selected?.id ? 'bg-ink/5 shadow-[inset_2px_0_0_var(--color-accent)]' : 'hover:bg-ink/3'}`}
                   >
                     <span className="flex items-center justify-between gap-2">
                       <span className="truncate font-medium text-ink">{t.company}</span>
@@ -98,7 +100,7 @@ export function Replies() {
               ))}
             </ul>
           </Section>
-          {selected && <ThreadView key={selected.id} thread={selected} gmail={Boolean(providers?.gmail)} recipient={data?.recipient ?? ''} onChange={reload} />}
+          {selected && <ThreadView key={selected.id} thread={selected} mail={providers?.mail ?? ''} recipient={data?.recipient ?? ''} onChange={reload} />}
           <div className="lg:col-span-2 xl:col-span-1">
             <Rules data={data} />
           </div>
@@ -108,7 +110,9 @@ export function Replies() {
   );
 }
 
-function ThreadView({ thread, gmail, recipient, onChange }: { thread: Thread; gmail: boolean; recipient: string; onChange: () => void }) {
+const PROVIDER: Record<Thread['provider'], string> = { gmail: 'Gmail', zoho: 'Zoho Mail', email: 'email', local: 'test outbox' };
+
+function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mail: string; recipient: string; onChange: () => void }) {
   const toast = useToast();
   const [reply, setReply] = useState('');
   const [working, setWorking] = useState(false);
@@ -135,10 +139,10 @@ function ThreadView({ thread, gmail, recipient, onChange }: { thread: Thread; gm
     <div className="min-w-0 space-y-5">
       {thread.status === 'escalated' && (
         <div role="alert" className="flex flex-wrap items-start gap-3 rounded-lg border border-amber-400/25 bg-amber-500/10 px-4 py-3">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-300" strokeWidth={1.5} aria-hidden="true" />
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-800" strokeWidth={1.5} aria-hidden="true" />
           <div className="min-w-0 flex-1 text-[13px]">
-            <p className="font-medium text-amber-200">Handed to you</p>
-            <p className="text-amber-100/80">{thread.escalation}</p>
+            <p className="font-medium text-amber-900">Handed to you</p>
+            <p className="text-amber-900/80">{thread.escalation}</p>
           </div>
           <button
             type="button"
@@ -181,10 +185,10 @@ function ThreadView({ thread, gmail, recipient, onChange }: { thread: Thread; gm
         </dl>
 
         {meeting && (
-          <div className="flex items-center gap-2 border-b border-line bg-emerald-500/8 px-4 py-2.5 text-[13px] text-emerald-200">
+          <div className="flex items-center gap-2 border-b border-line bg-emerald-500/8 px-4 py-2.5 text-[13px] text-emerald-800">
             <CalendarCheck className="size-4" strokeWidth={1.5} aria-hidden="true" />
             Call booked for {ist(meeting.start)}
-            <span className="num ml-auto text-[11px] text-emerald-200/60">{meeting.event_id}</span>
+            <span className="num ml-auto text-[11px] text-emerald-800/70">{meeting.event_id}</span>
           </div>
         )}
 
@@ -195,7 +199,7 @@ function ThreadView({ thread, gmail, recipient, onChange }: { thread: Thread; gm
                 <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-faint">
                   <span className="font-medium text-muted">{m.direction === 'in' ? thread.contact || 'Prospect' : 'Growth Lead'}</span>
                   {m.direction === 'in' && m.intent && <Pill tone={INTENT[m.intent]?.tone}>{INTENT[m.intent]?.label ?? m.intent}</Pill>}
-                  {m.direction === 'out' && <span>{thread.provider === 'gmail' ? 'via Gmail' : 'test outbox'}</span>}
+                  {m.direction === 'out' && <span>{thread.provider === 'local' ? 'test outbox' : `via ${PROVIDER[thread.provider]}`}</span>}
                   <span className="num ml-auto">{formatDateTime(m.created)}</span>
                 </div>
                 <p className="text-[13px] leading-relaxed whitespace-pre-wrap text-ink">{m.body}</p>
@@ -213,7 +217,7 @@ function ThreadView({ thread, gmail, recipient, onChange }: { thread: Thread; gm
             }}
           >
             <label htmlFor="reply" className="label">
-              {gmail ? 'Replies from Gmail are picked up within about 10 seconds. To add one by hand, paste it here' : "Paste the prospect's reply"}
+              {mail ? `Replies to ${mail} are picked up within about 10 seconds. To add one by hand, paste it here` : "Paste the prospect's reply"}
             </label>
             <textarea
               id="reply"
@@ -226,7 +230,7 @@ function ThreadView({ thread, gmail, recipient, onChange }: { thread: Thread; gm
               autoComplete="off"
             />
             {error && (
-              <p role="alert" className="text-[12px] text-rose-300">
+              <p role="alert" className="text-[12px] text-rose-700">
                 {error}
               </p>
             )}
@@ -235,9 +239,9 @@ function ThreadView({ thread, gmail, recipient, onChange }: { thread: Thread; gm
                 {working ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" /> : <Send className="size-3.5" strokeWidth={1.5} aria-hidden="true" />}
                 Run Agent on Reply
               </button>
-              {gmail && (
-                <button type="button" className="btn" disabled={working} onClick={() => act('/api/agent/poll', {}, 'Checked Gmail for new replies.')}>
-                  <RefreshCw className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> Check Gmail Now
+              {mail && (
+                <button type="button" className="btn" disabled={working} onClick={() => act('/api/agent/poll', {}, `Checked ${mail} for new replies.`)}>
+                  <RefreshCw className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> Check {mail} Now
                 </button>
               )}
               {thread.status === 'escalated' && <span className="text-[12px] text-faint">Escalated threads store replies without acting until marked handled.</span>}

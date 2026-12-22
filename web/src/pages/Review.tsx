@@ -24,7 +24,7 @@ const isTyping = (el: EventTarget | null) => el instanceof HTMLElement && (el.is
 export function Review() {
   const { ws, decideDraft } = useWorkspace();
   const { data: settings } = useSettings();
-  const gmail = Boolean(settings?.providers.gmail);
+  const mail = settings?.providers.mail ?? '';
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const [params, setParams] = useSearchParams();
@@ -90,7 +90,7 @@ export function Review() {
       }
       const next = queue.filter((c) => c.id !== selected.id)[0];
       setParams(next ? { id: String(next.id) } : {}, { replace: true });
-      const where = result.thread?.provider === 'gmail' ? 'sent it from Gmail' : 'put it in the test outbox';
+      const where = result.thread && result.thread.provider !== 'local' ? `sent it from ${mail || 'your mailbox'}` : 'put it in the test outbox';
       toast(
         result.kind === 'rejected'
           ? `Rejected ${selected.name}. Recorded for the feedback loop.`
@@ -235,7 +235,9 @@ export function Review() {
                     <Field label="From">
                       Growth Lead{' '}
                       <span className="text-faint">
-                        {gmail ? '· sent from your Gmail' : '· Gmail not connected: approval delivers to the test outbox'}
+                        {mail
+                          ? `· sent from ${settings?.providers.mail_address || `your ${mail}`}`
+                          : '· No mailbox connected: approval delivers to the test outbox'}
                       </span>
                     </Field>
                     <Field label="To">
@@ -254,7 +256,7 @@ export function Review() {
                           </Pill>
                         </>
                       ) : (
-                        <span className="text-amber-300">No contact yet</span>
+                        <span className="text-amber-800">No contact yet</span>
                       )}
                     </Field>
                   </div>
@@ -334,14 +336,14 @@ export function Review() {
                         </div>
                       </div>
                       {error && (
-                        <p role="alert" className="text-[12px] text-rose-300">
+                        <p role="alert" className="text-[12px] text-rose-700">
                           {error.message}
                         </p>
                       )}
                       <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center">
                         <button type="button" className="btn btn-primary" onClick={() => submit('approved')} disabled={dirty || busy}>
                           <Check className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-                          {gmail ? 'Approve & Send via Gmail' : 'Approve to Test Outbox'}
+                          {mail ? `Approve & Send via ${mail}` : 'Approve to Test Outbox'}
                         </button>
                         <button type="button" className="btn" onClick={() => submit('edited')} disabled={!dirty || busy}>
                           <PencilLine className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -361,7 +363,7 @@ export function Review() {
                       <p className="text-[12px] text-faint">
                         {dirty
                           ? 'You changed the draft: saving stores the AI draft, your final text and the reason as a correction pair.'
-                          : `Approving unchanged text records a disagreement score of 0${gmail ? ' and sends it from your Gmail.' : '. It goes to the test outbox until Gmail is connected.'}`}
+                          : `Approving unchanged text records a disagreement score of 0${mail ? ` and sends it from ${mail}.` : '. It goes to the test outbox until a mailbox is connected.'}`}
                       </p>
                     </>
                   )}
@@ -400,7 +402,7 @@ function QueueRow({ c, active, onSelect }: { c: Company; active: boolean; onSele
         type="button"
         onClick={onSelect}
         aria-current={active ? 'true' : undefined}
-        className={`interactive block w-full border-b border-line px-4 py-2.5 text-left ${active ? 'bg-white/5 shadow-[inset_2px_0_0_var(--color-accent)]' : 'hover:bg-white/3'}`}
+        className={`interactive block w-full border-b border-line px-4 py-2.5 text-left ${active ? 'bg-ink/5 shadow-[inset_2px_0_0_var(--color-accent)]' : 'hover:bg-ink/3'}`}
       >
         <span className="flex items-center justify-between gap-2">
           <span className="truncate font-medium text-ink">{c.name}</span>

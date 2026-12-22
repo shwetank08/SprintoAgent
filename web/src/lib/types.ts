@@ -87,7 +87,8 @@ export interface Settings {
   scraper: { max_pages: number; thin_words: number; page_chars: number; cache_days: number; user_agent: string };
   list_limit: number;
   model: string;
-  providers: { gemini: boolean; hunter: boolean; firecrawl: boolean; gmail: boolean; calendar: boolean };
+  /** mail: the connected mailbox's name ("Zoho Mail", "Gmail"), or "" while approvals go to the test outbox. */
+  providers: { gemini: boolean; hunter: boolean; firecrawl: boolean; gmail: boolean; calendar: boolean; mail: string; mail_address: string };
   schedule: string;
 }
 
@@ -146,6 +147,9 @@ export interface ThreadMessage {
   subject: string;
   body: string;
   intent: ReplyIntent | null;
+  reason?: string;   // inbound: why the agent chose the label
+  quote?: string;    // inbound: the reply's exact words that decided it
+  sent_key?: string | null;
   created: string;
 }
 
@@ -190,7 +194,7 @@ export interface Thread {
   contact: string | null;
   role: string | null;
   email: string | null;
-  provider: 'gmail' | 'local';
+  provider: MailProvider;
   reply_status: ReplyIntent;
   calendar_checked: number;
   times_proposed: string[];
@@ -207,9 +211,13 @@ export interface Thread {
   tool_attempts: ToolAttempt[];
 }
 
+export type MailProvider = 'gmail' | 'zoho' | 'email' | 'local';
+
 export interface Providers {
   gmail: boolean;
   calendar: boolean;
+  mail: string;
+  mail_address: string;
   client_file: boolean;
   crm: string;
 }
@@ -219,4 +227,30 @@ export interface ThreadsResponse {
   providers: Providers;
   recipient: string;
   rules: { meeting_minutes: number; hours: string; days: string; gap_minutes: number; max_rounds: number; retries: Record<string, number> };
+}
+
+// ---------------------------------------------------------------- Live page (GET /api/live, polled every 2 s)
+
+export interface LiveLogEntry {
+  at: string;
+  text: string;
+  kind: 'sent' | 'read' | 'booked' | 'silent' | 'escalated';
+}
+
+export interface LiveMeeting {
+  company: string;
+  contact: string;
+  start: string;
+  invite: 'sent' | 'calendar';
+}
+
+export interface LiveData {
+  workspace: Workspace;
+  threads: Thread[];
+  counters: { emails_sent: number; replies: number; meetings: number; reply_seconds: number | null };
+  log: LiveLogEntry[];
+  meetings: LiveMeeting[];
+  recipient: string;
+  operator: string;
+  providers: { mail: string; mail_address: string; calendar: boolean };
 }

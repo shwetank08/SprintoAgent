@@ -54,21 +54,21 @@ export function Learning() {
               <AreaChart data={series} margin={{ top: 4, right: 12, left: -16, bottom: 0 }}>
                 <defs>
                   <linearGradient id="avgFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#5E6AD2" stopOpacity={0.22} />
-                    <stop offset="100%" stopColor="#5E6AD2" stopOpacity={0} />
+                    <stop offset="0%" stopColor="#8F6212" stopOpacity={0.22} />
+                    <stop offset="100%" stopColor="#8F6212" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-                <XAxis dataKey="index" tick={{ fill: '#71717A', fontSize: 11 }} tickLine={false} axisLine={false} />
-                <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tick={{ fill: '#71717A', fontSize: 11 }} tickLine={false} axisLine={false} />
+                <CartesianGrid stroke="#ECE3D3" vertical={false} />
+                <XAxis dataKey="index" tick={{ fill: '#736B63', fontSize: 11 }} tickLine={false} axisLine={false} />
+                <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tick={{ fill: '#736B63', fontSize: 11 }} tickLine={false} axisLine={false} />
                 <Tooltip
                   cursor={{ stroke: 'rgba(255,255,255,0.12)' }}
-                  contentStyle={{ background: '#16161A', border: '1px solid rgba(255,255,255,0.16)', borderRadius: 6, fontSize: 12 }}
-                  labelStyle={{ color: '#A1A1AA' }}
+                  contentStyle={{ background: '#FFFFFF', border: '1px solid #D3C4A8', borderRadius: 6, fontSize: 12 }}
+                  labelStyle={{ color: '#57534E' }}
                   labelFormatter={(_, p) => (p?.[0] ? `${p[0].payload.company} · ${formatShortDate(p[0].payload.date)}` : '')}
                 />
-                {enough && <Area type="monotone" dataKey="average" name="Running average" stroke="#5E6AD2" strokeWidth={1.5} fill="url(#avgFill)" isAnimationActive={false} />}
-                <Line type="monotone" dataKey="score" name="Review" stroke="#71717A" strokeWidth={0} dot={{ r: 2.5, fill: '#A1A1AA', strokeWidth: 0 }} isAnimationActive={false} />
+                {enough && <Area type="monotone" dataKey="average" name="Running average" stroke="#8F6212" strokeWidth={1.5} fill="url(#avgFill)" isAnimationActive={false} />}
+                <Line type="monotone" dataKey="score" name="Review" stroke="#736B63" strokeWidth={0} dot={{ r: 2.5, fill: '#57534E', strokeWidth: 0 }} isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -100,7 +100,7 @@ export function Learning() {
                     type="button"
                     onClick={() => setParams({ pair: String(l.id) }, { replace: true })}
                     aria-current={l.id === selected?.id ? 'true' : undefined}
-                    className={`interactive block w-full px-4 py-2.5 text-left ${l.id === selected?.id ? 'bg-white/5 shadow-[inset_2px_0_0_var(--color-accent)]' : 'hover:bg-white/3'}`}
+                    className={`interactive block w-full px-4 py-2.5 text-left ${l.id === selected?.id ? 'bg-ink/5 shadow-[inset_2px_0_0_var(--color-accent)]' : 'hover:bg-ink/3'}`}
                   >
                     <span className="flex items-center gap-2">
                       <span className="truncate font-medium text-ink">{l.company}</span>
@@ -172,7 +172,7 @@ function DiffView({ log }: { log: ReviewLog }) {
                 type="button"
                 onClick={() => setMode(m)}
                 aria-pressed={mode === m}
-                className={`interactive h-9 rounded px-3 text-[13px] capitalize lg:h-6 lg:px-2 lg:text-[12px] ${mode === m ? 'bg-white/8 text-ink' : 'text-faint hover:text-muted'}`}
+                className={`interactive h-9 rounded px-3 text-[13px] capitalize lg:h-6 lg:px-2 lg:text-[12px] ${mode === m ? 'bg-ink/8 text-ink' : 'text-faint hover:text-muted'}`}
               >
                 {m}
               </button>
@@ -209,11 +209,11 @@ function DiffView({ log }: { log: ReviewLog }) {
             p.type === 'same' ? (
               <span key={i}>{p.text}</span>
             ) : p.type === 'del' ? (
-              <del key={i} className="bg-rose-500/15 text-rose-300 decoration-rose-400/60">
+              <del key={i} className="bg-rose-500/15 text-rose-700 decoration-rose-400/60">
                 {p.text}
               </del>
             ) : (
-              <ins key={i} className="bg-emerald-500/15 text-emerald-200 no-underline">
+              <ins key={i} className="bg-emerald-500/15 text-emerald-800 no-underline">
                 {p.text}
               </ins>
             ),
@@ -231,7 +231,7 @@ function DiffView({ log }: { log: ReviewLog }) {
                     p.type === 'same' ? (
                       <span key={i}>{p.text}</span>
                     ) : (
-                      <mark key={i} className={side === 'del' ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-200'}>
+                      <mark key={i} className={side === 'del' ? 'bg-rose-500/15 text-rose-700' : 'bg-emerald-500/15 text-emerald-800'}>
                         {p.text}
                       </mark>
                     ),

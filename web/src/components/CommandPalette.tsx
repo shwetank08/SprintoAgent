@@ -96,7 +96,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                 type="button"
                 onMouseEnter={() => setActive(i)}
                 onClick={() => go(item)}
-                className={`interactive flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left ${i === active ? 'bg-white/6 text-ink' : 'text-muted'}`}
+                className={`interactive flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left ${i === active ? 'bg-ink/6 text-ink' : 'text-muted'}`}
               >
                 <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate text-[13px]">{item.label}</span>

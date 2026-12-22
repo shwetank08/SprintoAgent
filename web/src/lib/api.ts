@@ -108,5 +108,5 @@ export function latestPerCompany(leads: Lead[]): Lead[] {
   });
 }
 
-/** Conversations the reply agent is handling, refreshed every 15 s so Gmail replies show up. */
+/** Conversations the reply agent is handling, refreshed every 15 s so emailed replies show up. */
 export const useThreads = () => useRemote<ThreadsResponse>('/api/threads', 15000, () => true);

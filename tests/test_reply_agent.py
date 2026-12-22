@@ -22,10 +22,10 @@ class FakeMailbox:
     def __init__(self):
         self.sent, self.fail = [], []
 
-    def send(self, to, subject, body, key, thread_ref=None):
+    def send(self, to, subject, body, key, thread_ref=None, invite=None):
         if self.fail:
             raise self.fail.pop(0)
-        self.sent.append({"to": to, "subject": subject, "body": body, "key": key})
+        self.sent.append({"to": to, "subject": subject, "body": body, "key": key, "invite": invite})
         return {"message_id": key, "thread_ref": thread_ref or f"t-{key}"}
 
 
@@ -170,6 +170,94 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "booked")
         self.assertTrue(self.crm.records[-1].startswith("booked"))
 
+    def test_a_booking_is_confirmed_by_email_with_a_calendar_invite(self):
+        agent = self.agent({"intent": "interested"}, {"intent": "accepted", "option": 2})
+        tid = self.start(agent)
+        offered = agent.receive_reply(tid, "Sure")["times_proposed"]
+        agent.receive_reply(tid, "Option 2 works")
+        confirm = self.mail.sent[-1]
+        self.assertEqual(confirm["to"], reply_agent.RECIPIENT)
+        self.assertEqual(confirm["subject"], "Re: Compliance at Acme")
+        self.assertIn(reply_agent.label(offered[1]), confirm["body"])
+        self.assertTrue(confirm["body"].startswith("Hi Jane,"))
+        self.assertIsNotNone(confirm["invite"], "the booking confirmation carries no calendar invite")
+        self.assertIn("BEGIN:VCALENDAR", confirm["invite"])
+        self.assertEqual(sum(1 for m in self.mail.sent if m["invite"]), 1)
+
+    def test_a_calendar_that_sends_its_own_invites_gets_no_extra_email(self):
+        self.cal.sends_invites = True
+        agent = self.agent({"intent": "interested"}, {"intent": "accepted", "option": 1})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Sure")
+        agent.receive_reply(tid, "The first one")
+        self.assertEqual([m["invite"] for m in self.mail.sent], [None, None])   # outreach and proposal only
+
+    def test_poll_finds_replies_on_this_mailbox_by_our_message_ids(self):
+        calls = []
+
+        class Inbox(FakeMailbox):
+            name, connected = "zoho", True
+
+            def fetch_replies(self, thread_ref, message_ids=(), subject=""):
+                calls.append((thread_ref, list(message_ids), subject))
+                return [{"id": "<r1@bot>", "text": "Sounds good, send times", "auto": False}]
+
+        self.mail = Inbox()
+        agent = self.agent({"intent": "interested"})
+        tid = self.start(agent)
+        self.assertEqual(agent.poll(), 1)
+        thread_ref, ids, subject = calls[0]
+        self.assertIn(f"draft{self.draft_id}:outreach", ids)          # the fake's message id is its send key
+        self.assertEqual(subject, "Compliance at Acme")
+        self.assertEqual(self.rows("SELECT reply_status FROM threads WHERE id=?", tid)[0]["reply_status"], "interested")
+        self.assertEqual(agent.poll(), 0)                               # the same reply is never handled twice
+
+    def test_the_reading_keeps_the_reason_and_the_exact_words(self):
+        agent = self.agent({"intent": "interested", "reason": "Wants a call, no time picked.", "quote": "let's talk"})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Sounds great, let's talk.")
+        reply = self.rows("SELECT intent, reason, quote FROM messages WHERE thread_id=? AND direction='in'", tid)[0]
+        self.assertEqual(reply, {"intent": "interested", "reason": "Wants a call, no time picked.", "quote": "let's talk"})
+
+    def test_a_quote_that_is_not_in_the_reply_is_dropped(self):
+        agent = self.agent({"intent": "not_interested", "reason": "Declines.", "quote": "we already use Vanta"})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Not a fit, please remove us.")
+        self.assertEqual(self.rows("SELECT quote FROM messages WHERE direction='in'")[0]["quote"], "")
+
+    def test_live_counts_emails_replies_meetings_and_reply_time(self):
+        agent = self.agent({"intent": "interested"}, {"intent": "accepted", "option": 1})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Sure")
+        agent.receive_reply(tid, "The first one")
+        live = reply_agent.live_summary()
+        self.assertEqual(live["counters"]["emails_sent"], 3)        # outreach, proposal, confirmation
+        self.assertEqual(live["counters"]["replies"], 2)
+        self.assertEqual(live["counters"]["meetings"], 1)
+        self.assertIsInstance(live["counters"]["reply_seconds"], (int, float))
+        meeting = live["meetings"][0]
+        self.assertEqual((meeting["company"], meeting["contact"], meeting["invite"]), ("Acme", "Jane Doe", "sent"))
+
+    def test_live_log_is_newest_first_even_within_one_second(self):
+        agent = self.agent({"intent": "interested"}, {"intent": "accepted", "option": 1})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Sure")
+        agent.receive_reply(tid, "The first one")
+        texts = [entry["text"] for entry in reply_agent.live_summary()["log"]]
+        self.assertEqual([t.split(" ")[0] + " " + t.split(" ")[1] for t in texts],
+                         ["Sent calendar", "Booked Acme", "Read Acme", "Replied to", "Read Acme", "Sent first"])
+        self.assertTrue(texts[2].endswith("Accepted a time") and texts[4].endswith("Interested"))
+
+    def test_live_log_says_when_the_agent_chose_not_to_reply(self):
+        agent = self.agent({"intent": "not_interested"})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Not a fit, please remove us.")
+        texts = [entry["text"] for entry in reply_agent.live_summary()["log"]]
+        self.assertEqual(texts[0], "Deliberately did not reply to Acme (Not interested)")
+        self.assertIn("Read Acme reply: Not interested", texts)
+        self.assertIn("Sent first email to Acme", texts)
+        self.assertEqual(reply_agent.live_summary()["counters"]["reply_seconds"], None)   # no answer sent yet
+
     def test_slot_taken_before_booking_loops_back_to_check_calendar(self):
         agent = self.agent({"intent": "interested"}, {"intent": "accepted", "option": 1})
         tid = self.start(agent)
@@ -279,8 +367,8 @@ class AgentTests(unittest.TestCase):
         agent.receive_reply(tid, "Actually can we move it?")
         thread = reply_agent.list_threads()[0]
         self.assertEqual(thread["status"], "escalated")
-        # outreach, one proposal and all three replies; booking sends a calendar invite, not an email
-        self.assertEqual([m["direction"] for m in thread["messages"]], ["out", "in", "out", "in", "in"])
+        # outreach, proposal, the booking confirmation (with its invite) and all three replies
+        self.assertEqual([m["direction"] for m in thread["messages"]], ["out", "in", "out", "in", "out", "in"])
 
 
 class SlotRuleTests(unittest.TestCase):

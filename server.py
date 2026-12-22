@@ -65,15 +65,15 @@ def poll_seconds():
         return 10
 
 
-def poll_gmail(stop, every=None):
-    """Check open conversations for new Gmail replies while Gmail is connected."""
+def poll_mail(stop, every=None):
+    """Check open conversations for new replies while a mailbox (Zoho, Gmail...) is connected."""
     every = every or poll_seconds()
     while not stop.wait(every):
-        if adapters.google_ready():
+        if adapters.mail_connected():
             try:
                 agent().poll()
             except Exception as error:   # a failed poll is retried next time; the agent logs tool failures itself
-                print(f"Gmail check failed: {error}", flush=True)
+                print(f"Mail check failed: {error}", flush=True)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -129,9 +129,18 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/settings":
             data = discovery.settings()
             connected = adapters.status()
-            data["providers"].update(gmail=connected["gmail"], calendar=connected["calendar"])
+            data["providers"].update(gmail=connected["gmail"], calendar=connected["calendar"],
+                                     mail=connected["mail"], mail_address=connected["mail_address"])
             data["recipient"] = reply_agent.RECIPIENT
             self.send_json(200, data)
+            return
+        if url.path == "/api/live":                         # everything the Live page shows, polled every few seconds
+            connected = adapters.status()
+            self.send_json(200, {"workspace": store.get_workspace(), "threads": reply_agent.list_threads(),
+                                 **reply_agent.live_summary(), "recipient": reply_agent.RECIPIENT,
+                                 "operator": os.environ.get("OPERATOR_NAME", "").strip(),
+                                 "providers": {"mail": connected["mail"], "mail_address": connected["mail_address"],
+                                               "calendar": connected["calendar"]}})
             return
         if url.path == "/api/workspace":
             self.send_json(200, store.get_workspace())
@@ -240,7 +249,7 @@ def main():
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     stop = threading.Event()
     threading.Thread(target=discovery.scheduler, args=(stop,), daemon=True).start()
-    threading.Thread(target=poll_gmail, args=(stop,), daemon=True).start()
+    threading.Thread(target=poll_mail, args=(stop,), daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/"
     print(f"Growth Workspace: {url}", flush=True)
     print("Keep this window open while using the dashboard. Press Ctrl+C to stop.", flush=True)

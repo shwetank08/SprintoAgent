@@ -5,11 +5,11 @@ import { Link } from 'react-router-dom';
 import type { Tone } from '../lib/format';
 
 const tones: Record<Tone, string> = {
-  emerald: 'bg-emerald-500/10 text-emerald-300 ring-emerald-400/20',
-  amber: 'bg-amber-500/10 text-amber-300 ring-amber-400/20',
-  rose: 'bg-rose-500/10 text-rose-300 ring-rose-400/20',
-  zinc: 'bg-zinc-500/10 text-zinc-300 ring-zinc-400/20',
-  indigo: 'bg-accent-soft text-indigo-200 ring-indigo-400/25',
+  emerald: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+  amber: 'bg-amber-50 text-amber-900 ring-amber-200',
+  rose: 'bg-rose-50 text-rose-800 ring-rose-200',
+  zinc: 'bg-stone-100 text-stone-700 ring-stone-200',
+  indigo: 'bg-accent-soft text-accent ring-accent/25',
 };
 
 export function Pill({ tone = 'zinc', children, title }: { tone?: Tone; children: ReactNode; title?: string }) {
@@ -21,12 +21,12 @@ export function Pill({ tone = 'zinc', children, title }: { tone?: Tone; children
 }
 
 export function ScoreBar({ score, compact = false }: { score: number; compact?: boolean }) {
-  const tone = score >= 70 ? 'bg-emerald-400' : score >= 40 ? 'bg-amber-400' : 'bg-rose-400';
+  const tone = score >= 70 ? 'bg-emerald-500' : score >= 40 ? 'bg-amber-400' : 'bg-rose-400';
   return (
     <span className="inline-flex items-center gap-2">
       <span className="num w-7 text-right text-ink">{score}</span>
       {!compact && (
-        <span className="relative h-1 w-16 overflow-hidden rounded-full bg-white/8" aria-hidden="true">
+        <span className="relative h-1 w-16 overflow-hidden rounded-full bg-ink/8" aria-hidden="true">
           <span className={`absolute inset-y-0 left-0 rounded-full ${tone}`} style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />
         </span>
       )}
@@ -76,7 +76,7 @@ export function Kbd({ children }: { children: ReactNode }) {
 export function StatusDot({ on, label }: { on: boolean; label: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className={`size-1.5 rounded-full ${on ? 'bg-emerald-400' : 'bg-zinc-600'}`} aria-hidden="true" />
+      <span className={`size-1.5 rounded-full ${on ? 'bg-emerald-500' : 'bg-zinc-600'}`} aria-hidden="true" />
       <span className="sr-only">{label}: </span>
     </span>
   );
@@ -85,7 +85,7 @@ export function StatusDot({ on, label }: { on: boolean; label: string }) {
 export function ExternalLink({ href, children, className = '' }: { href?: string; children: ReactNode; className?: string }) {
   if (!href || !/^https:\/\//i.test(href)) return <span className={className}>{children}</span>;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={`interactive text-muted underline decoration-line-strong underline-offset-2 hover:text-ink ${className}`}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`interactive break-all text-muted underline decoration-line-strong underline-offset-2 hover:text-ink ${className}`}>
       {children}
     </a>
   );

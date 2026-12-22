@@ -94,7 +94,7 @@ export function ProspectDetail() {
 function Verdict({ ok, children }: { ok: boolean | null; children: React.ReactNode }) {
   const Icon = ok ? Check : Minus;
   return (
-    <div className={`flex items-center gap-1.5 text-[12px] ${ok ? 'text-emerald-300' : ok === false ? 'text-rose-300' : 'text-amber-300'}`}>
+    <div className={`flex items-center gap-1.5 text-[12px] ${ok ? 'text-emerald-700' : ok === false ? 'text-rose-700' : 'text-amber-800'}`}>
       <Icon className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
       {children}
     </div>
@@ -154,7 +154,7 @@ function ScoreRubric({ lead, settings }: { lead: Lead; settings: Settings | null
                   <span className="text-faint">/{s.max}</span>
                 </span>
               </div>
-              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/8" aria-hidden="true">
+              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-ink/8" aria-hidden="true">
                 <div className="h-full rounded-full bg-accent" style={{ width: `${s.max ? (points / s.max) * 100 : 0}%` }} />
               </div>
               {tier && <p className="mt-1.5 text-[12px] text-faint">{tier.rule}</p>}
@@ -230,7 +230,7 @@ function Trace({ lead, maxPages }: { lead: Lead; maxPages: number }) {
                   type="button"
                   onClick={() => setSelected(e.url)}
                   aria-current={selected === e.url ? 'true' : undefined}
-                  className={`interactive flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-left lg:min-h-0 lg:py-1.5 ${selected === e.url ? 'bg-white/6' : 'hover:bg-white/3'}`}
+                  className={`interactive flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-left lg:min-h-0 lg:py-1.5 ${selected === e.url ? 'bg-ink/6' : 'hover:bg-ink/3'}`}
                 >
                   <span className="num w-4 text-[11px] text-faint">{i + 1}</span>
                   <span className="num min-w-0 flex-1 truncate text-[12px] text-ink">{pathOf(e.url)}</span>

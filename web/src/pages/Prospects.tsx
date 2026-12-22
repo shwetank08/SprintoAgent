@@ -142,12 +142,12 @@ export function Prospects() {
             </EmptyState>
           ) : (
             <>
-            <ul className="divide-y divide-line lg:hidden" aria-label="Prospects">
+            <ul className="divide-y divide-line xl:hidden" aria-label="Prospects">
               {rows.map((l) => {
                 const cert = certification(l);
                 return (
                   <li key={l.id} className="[content-visibility:auto]">
-                    <Link to={`/prospects/${l.id}`} className="interactive block px-4 py-3 active:bg-white/4">
+                    <Link to={`/prospects/${l.id}`} className="interactive block px-4 py-3 active:bg-ink/4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="truncate font-medium text-ink">{l.name}</div>
@@ -173,7 +173,7 @@ export function Prospects() {
                 );
               })}
             </ul>
-            <div className="hidden overflow-x-auto lg:block">
+            <div className="hidden overflow-x-auto xl:block">
               <table className="w-full text-left text-[13px]">
                 <thead className="border-b border-line text-[12px] text-faint">
                   <tr>
@@ -186,9 +186,9 @@ export function Prospects() {
                     <th scope="col" className="px-3 py-2 font-medium">
                       Decision-Maker
                     </th>
-                    {header('pages', 'Pages', 'hidden xl:table-cell')}
+                    {header('pages', 'Pages', 'hidden 2xl:table-cell')}
                     {header('status', 'Status')}
-                    {header('date', 'Researched', 'hidden pr-4 xl:table-cell')}
+                    {header('date', 'Researched', 'hidden pr-4 2xl:table-cell')}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -196,7 +196,7 @@ export function Prospects() {
                     const cert = certification(l);
                     const rank = ladderRank(l.role, ladder);
                     return (
-                      <tr key={l.id} onClick={() => navigate(`/prospects/${l.id}`)} className="interactive cursor-pointer [content-visibility:auto] hover:bg-white/3">
+                      <tr key={l.id} onClick={() => navigate(`/prospects/${l.id}`)} className="interactive cursor-pointer [content-visibility:auto] hover:bg-ink/3">
                         <td className="py-2 pr-3 pl-4">
                           <Link to={`/prospects/${l.id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-ink hover:text-accent">
                             {l.name}
@@ -222,7 +222,7 @@ export function Prospects() {
                             <span className="text-faint">—</span>
                           )}
                         </td>
-                        <td className="num hidden px-3 py-2 whitespace-nowrap text-muted xl:table-cell">
+                        <td className="num hidden px-3 py-2 whitespace-nowrap text-muted 2xl:table-cell">
                           {pagesRead(l)}
                           <span className="text-faint">
                             {' '}
@@ -232,7 +232,7 @@ export function Prospects() {
                         <td className="px-3 py-2">
                           <Pill tone={leadStatus[l.status]?.tone ?? 'zinc'}>{leadStatus[l.status]?.label ?? l.status}</Pill>
                         </td>
-                        <td className="num hidden py-2 pr-4 pl-3 whitespace-nowrap text-[12px] text-faint xl:table-cell">{formatDate(l.run_started)}</td>
+                        <td className="num hidden py-2 pr-4 pl-3 whitespace-nowrap text-[12px] text-faint 2xl:table-cell">{formatDate(l.run_started)}</td>
                       </tr>
                     );
                   })}
@@ -303,7 +303,7 @@ function RunPanel({ onFinished }: { onFinished: () => void }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="interactive flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-white/3"
+        className="interactive flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-ink/3"
       >
         {running ? (
           <Loader2 className="size-4 animate-spin text-accent motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" />
@@ -346,9 +346,9 @@ function RunPanel({ onFinished }: { onFinished: () => void }) {
               </button>
               <span className="text-[12px] text-faint">Up to {25} websites. Hunter is used only for confirmed Series A–C fits.</span>
             </div>
-            {!data?.config.gemini && data && <p className="mt-2 text-[12px] text-amber-300">Add GEMINI_API_KEY to .env and restart the server to run discovery.</p>}
+            {!data?.config.gemini && data && <p className="mt-2 text-[12px] text-amber-800">Add GEMINI_API_KEY to .env and restart the server to run discovery.</p>}
             {error && (
-              <p role="alert" className="mt-2 text-[12px] text-rose-300">
+              <p role="alert" className="mt-2 text-[12px] text-rose-700">
                 {error}
               </p>
             )}
@@ -376,7 +376,7 @@ function RunPanel({ onFinished }: { onFinished: () => void }) {
                   Run #{current.id} · {current.status} · {current.trigger}
                 </div>
                 {current.status === 'running' && (
-                  <div className="mt-2 h-0.5 overflow-hidden rounded bg-white/8">
+                  <div className="mt-2 h-0.5 overflow-hidden rounded bg-ink/8">
                     <div className="h-full w-1/3 animate-pulse bg-accent motion-reduce:animate-none" />
                   </div>
                 )}
