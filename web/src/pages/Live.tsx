@@ -5,7 +5,8 @@ import { ArrowRight, Check, CircleCheck, Loader2, Paperclip, PencilLine, Search,
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchJson } from '../lib/api';
-import { stageText } from '../lib/format';
+import { GLOSSARY, stageText } from '../lib/format';
+import { Info } from '../components/ui';
 import { useWorkspace } from '../lib/store';
 import type { Company, LiveData, ReplyIntent, Thread, ThreadMessage } from '../lib/types';
 import { disagreement } from '../lib/workspace';
@@ -85,15 +86,15 @@ function Num({ n, done = false }: { n: number; done?: boolean }) {
   );
 }
 
-/** A numbered panel with a one-line explanation under its title, so each part says what it is for. */
+/** A panel with a short title; its explanation sits behind a "?" so the page stays quiet. */
 function Card({ n, title, hint, id, children, className = '' }: { n: number; title: ReactNode; hint: ReactNode; id?: string; children: ReactNode; className?: string }) {
   const labelId = `panel-${n}-${id ?? 'x'}`;
   return (
     <section id={id} aria-labelledby={labelId} className={`min-w-0 scroll-mt-16 rounded-xl border border-line bg-surface p-4 sm:p-5 lg:scroll-mt-4 ${className}`}>
-      <h2 id={labelId} className="flex items-center gap-2.5 text-[16px] font-semibold text-ink">
-        <Num n={n} /> <span className="min-w-0">{title}</span>
+      <h2 id={labelId} className="mb-4 flex items-center gap-1.5 text-[16px] font-semibold text-ink">
+        <span className="min-w-0">{title}</span>
+        <Info>{hint}</Info>
       </h2>
-      <p className="mt-1.5 mb-4 text-[13px] text-muted">{hint}</p>
       {children}
     </section>
   );
@@ -139,25 +140,17 @@ export function Live() {
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 max-w-3xl">
           <h1 className="text-[22px] font-semibold tracking-tight sm:text-[26px]">Sprinto outreach agent</h1>
-          <p className="mt-1.5 text-[14px] leading-6 text-muted">
-            It finds fast-growing B2B software companies that will soon need a security certification (SOC 2 or ISO 27001), drafts a personal email for each one, and after you
-            approve it, reads the replies and books a meeting on its own.
+          <p className="mt-1.5 text-[15px] leading-6 text-muted">
+            Finds companies that will soon need a security certificate, writes each one an email for you to approve, then answers the replies and books meetings by itself.
+            <Info>{GLOSSARY.certificate}</Info>
           </p>
           <p className="mt-2 text-[13px] text-faint">
-            {data?.operator ? `${data.operator} · ` : ''}
-            {data?.providers.mail ? (
-              <>
-                Sending from <strong className="font-semibold text-muted">{data.providers.mail_address || data.providers.mail}</strong>
-              </>
-            ) : (
-              'No mailbox connected yet: approved emails go to a local test outbox'
-            )}
-            {' · '}Every email goes to the Demo Day test inbox, <strong className="font-semibold text-muted">{data?.recipient ?? 'info@dayoneconsulting.in'}</strong>
+            All emails go to the Demo Day test inbox: <strong className="font-semibold text-muted">{data?.recipient ?? 'info@dayoneconsulting.in'}</strong>
           </p>
         </div>
         <span role="status" className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-[13px] text-muted" title="This page refreshes itself every 2 seconds">
           <span className={`size-2 rounded-full ${offline ? 'bg-amber-500' : 'animate-pulse bg-emerald-500 motion-reduce:animate-none'}`} aria-hidden="true" />
-          {offline ? 'Reconnecting…' : 'Live · updates on its own'}
+          {offline ? 'Reconnecting…' : 'Live'}
         </span>
       </header>
 
@@ -173,15 +166,15 @@ export function Live() {
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <Companies fits={fits} threads={threads} selected={toReview?.id} onSelect={select} recipient={data.recipient} />
-            <ReviewAndSend key={toReview?.id ?? 0} company={toReview} recipient={data.recipient} mail={data.providers.mail} onSent={reload} />
+            <ReviewAndSend key={toReview?.id ?? 0} company={toReview} recipient={data.recipient} onSent={reload} />
           </div>
 
-          <Card n={3} title="Counters" id="live" hint="Running totals for this demo, updated as the agent works.">
+          <Card n={3} title="Results so far" id="live" hint="Running totals for this demo. They update on their own.">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Counter value={data.counters.emails_sent} label="Emails sent" />
               <Counter value={data.counters.replies} label="Replies received" />
               <Counter value={data.counters.meetings} label="Meetings booked" />
-              <Counter value={seconds(data.counters.reply_seconds)} label="Average time to answer a reply" />
+              <Counter value={seconds(data.counters.reply_seconds)} label="Average reply time" />
             </div>
           </Card>
 
@@ -210,23 +203,23 @@ function Steps({ data, fits, pending }: { data: LiveData; fits: number; pending:
       icon: Search,
       href: '#icp',
       title: 'Find companies that fit',
-      text: 'Reads each company’s website, job posts and funding news, scores it out of 100 and keeps only good fits.',
+      text: 'Reads websites, job posts and funding news, and scores each company.',
       status: fits >= MIN_FITS ? `${fits} found` : `${fits} of ${MIN_FITS} found`,
       done: fits >= MIN_FITS,
     },
     {
       icon: Send,
       href: '#review',
-      title: 'You review and send',
-      text: 'Nothing goes out without you. Read the AI’s draft, edit it if you like, then approve it.',
+      title: 'You approve the emails',
+      text: 'Nothing is sent until you say so.',
       status: pending ? `${plural(pending, 'draft')} waiting for you` : data.counters.emails_sent ? 'All drafts decided' : 'No drafts yet',
       done: pending === 0 && data.counters.emails_sent > 0,
     },
     {
       icon: Bot,
       href: '#live',
-      title: 'The agent handles replies',
-      text: 'Reads each reply, works out what it means, answers within seconds and books a 30-minute call.',
+      title: 'It handles the replies',
+      text: 'Answers in seconds and books a 30-minute call.',
       status: `${plural(data.threads.length, 'conversation')} · ${plural(data.counters.meetings, 'meeting')} booked`,
       done: data.counters.meetings > 0,
     },
@@ -301,7 +294,7 @@ function Counter({ value, label }: { value: ReactNode; label: string }) {
 function sourcesOf(c: Company) {
   const list = [...(c.sources ?? [])];
   if (c.stage_url && !list.some((s) => s.url === c.stage_url)) list.push({ label: 'Funding news', url: c.stage_url });
-  return list.slice(0, 3);
+  return list.slice(0, 3).map((s) => ({ ...s, label: s.label.replace(/\s*\(.*\)\s*$/, '') }));
 }
 
 function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Company[]; threads: Thread[]; selected?: number; onSelect: (id: number) => void; recipient: string }) {
@@ -310,7 +303,7 @@ function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Com
       n={1}
       id="icp"
       title={`Companies that fit (${fits.length} of at least ${MIN_FITS})`}
-      hint="Each matches Sprinto’s ideal customer profile (ICP): a Series A–C B2B software company selling to larger customers, without SOC 2 or ISO 27001 yet. Click a name to review its email."
+      hint="Growing software companies that sell to businesses and don’t have a security certificate yet: the companies Sprinto sells to. Contact emails are shown for reference only; every email actually goes to the Demo Day test inbox."
     >
       {fits.length === 0 ? (
         <Empty>
@@ -321,7 +314,7 @@ function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Com
           <div role="table" aria-label="Companies that fit" className="text-[13px]">
             <div role="row" className="hidden gap-4 border-b border-line pb-2 text-[12px] font-medium text-faint md:grid md:grid-cols-[140px_minmax(0,1fr)_190px]">
               <span role="columnheader">Company</span>
-              <span role="columnheader">Why it fits (with sources)</span>
+              <span role="columnheader">Why it fits</span>
               <span role="columnheader">Contact</span>
             </div>
             {fits.map((c) => {
@@ -342,14 +335,14 @@ function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Com
                       <span className="font-semibold text-ink">{c.name}</span>
                     )}
                     <span className="num block text-[12px] text-faint" title="Fit score out of 100 and funding stage">
-                      {c.score}/100 · {stageText(c.stage)}
+                      Fit {c.score}/100 · {stageText(c.stage)}
                     </span>
                     <span className="md:mt-1.5 md:block">
                       {sent ? <Tag tone="green">Email sent</Tag> : c.status === 'rejected' ? <Tag tone="rose">Rejected</Tag> : <Tag tone="amber">Waiting for review</Tag>}
                     </span>
                   </div>
                   <div role="cell" className="text-muted">
-                    <span className="line-clamp-3 text-ink">{c.evidence}</span>{' '}
+                    <span className="line-clamp-2 text-ink">{c.evidence}</span>{' '}
                     {sourcesOf(c).map((s, i) => (
                       <span key={s.url}>
                         {i > 0 && ', '}
@@ -365,8 +358,8 @@ function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Com
                     {c.email && (
                       <span className="mt-1 flex flex-wrap items-center gap-1.5">
                         <span className="break-all text-[12px] text-muted">{c.email}</span>
-                        <Tag tone="amber" title={`Shown for reference only. Every email actually goes to ${recipient}.`}>
-                          Demo only
+                        <Tag tone="gray" title={`Shown for reference only. Every email actually goes to ${recipient}.`}>
+                          not emailed
                         </Tag>
                       </span>
                     )}
@@ -375,7 +368,6 @@ function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Com
               );
             })}
           </div>
-          <p className="mt-3 text-[12px] text-faint">“Demo only”: the real contact is shown for reference and is never emailed. Every email goes to {recipient}.</p>
         </>
       )}
     </Card>
@@ -384,7 +376,7 @@ function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Com
 
 // ---------------------------------------------------------------- 2. Review and send
 
-function ReviewAndSend({ company, recipient, mail, onSent }: { company?: Company; recipient: string; mail: string; onSent: () => void }) {
+function ReviewAndSend({ company, recipient, onSent }: { company?: Company; recipient: string; onSent: () => void }) {
   const { decideDraft } = useWorkspace();
   const [text, setText] = useState(company?.draft ?? '');
   const [editing, setEditing] = useState(false);
@@ -393,12 +385,12 @@ function ReviewAndSend({ company, recipient, mail, onSent }: { company?: Company
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const dirty = Boolean(company) && text.trim() !== (company?.draft ?? '').trim();
-  const hint = 'The AI’s draft for the selected company. Nothing is sent until you click Approve and send.';
+  const hint = 'The email the AI wrote for this company. Read it, change anything you like, then send it, or reject it. Your changes teach the AI.';
 
   if (!company) {
     return (
-      <Card n={2} id="review" title="Review and send" hint={hint}>
-        <Empty>No drafts are waiting. When you import a company that fits, its draft email appears here for you to check.</Empty>
+      <Card n={2} id="review" title="Approve the email" hint={hint}>
+        <Empty>No emails waiting for you.</Empty>
       </Card>
     );
   }
@@ -413,12 +405,10 @@ function ReviewAndSend({ company, recipient, mail, onSent }: { company?: Company
   };
 
   return (
-    <Card n={2} id="review" title={`Review and send: ${company.name}`} hint={hint}>
+    <Card n={2} id="review" title={`Email to ${company.name}`} hint={hint}>
       <dl className="grid grid-cols-[72px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
         <dt className="text-faint">To</dt>
-        <dd className="break-all text-ink">
-          {recipient} <span className="text-faint">(fixed for the demo)</span>
-        </dd>
+        <dd className="break-all text-ink">{recipient}</dd>
         <dt className="text-faint">Subject</dt>
         <dd className="font-semibold text-ink">Compliance at {company.name}</dd>
         <dt className="text-faint">Written for</dt>
@@ -443,7 +433,7 @@ function ReviewAndSend({ company, recipient, mail, onSent }: { company?: Company
       {(dirty || rejecting) && (
         <div className="mt-3">
           <label htmlFor="reason" className="text-[12px] font-medium text-faint">
-            {rejecting ? 'Why are you rejecting it?' : 'Why did you change it?'} The agent learns from this for the next drafts.
+            {rejecting ? 'Why are you rejecting it?' : 'Why did you change it?'} (the AI learns from this)
           </label>
           <input id="reason" name="reason" value={reason} onChange={(e) => setReason(e.target.value)} className="field mt-1 w-full" autoComplete="off" placeholder="e.g. Shorter opener, ask for the call sooner…" />
         </div>
@@ -476,7 +466,6 @@ function ReviewAndSend({ company, recipient, mail, onSent }: { company?: Company
           </button>
         )}
       </div>
-      <p className="mt-3 text-[12px] text-faint">{mail ? `Sends from ${mail}.` : 'No mailbox connected yet, so it goes to the local test outbox.'}</p>
     </Card>
   );
 }
@@ -485,9 +474,9 @@ function ReviewAndSend({ company, recipient, mail, onSent }: { company?: Company
 
 function Conversations({ threads, selected, onSelect }: { threads: Thread[]; selected?: number; onSelect: (id: number) => void }) {
   return (
-    <Card n={4} title="Conversations" hint="Each approved email starts one. Click a conversation to read it.">
+    <Card n={4} title="Conversations" hint="Each email you send starts a conversation. Click one to read it. New replies appear on their own.">
       {threads.length === 0 ? (
-        <Empty>No conversations yet. One starts when you approve a draft.</Empty>
+        <Empty>None yet. One starts when you send an email.</Empty>
       ) : (
         <ul className="flex flex-col gap-2">
           {threads.map((t) => {
@@ -514,16 +503,15 @@ function Conversations({ threads, selected, onSelect }: { threads: Thread[]; sel
           })}
         </ul>
       )}
-      {threads.length > 0 && <p className="mt-3 text-[12px] text-faint">New replies appear on their own.</p>}
     </Card>
   );
 }
 
 function Chain({ thread }: { thread?: Thread }) {
   return (
-    <Card n={4} title={thread ? `Emails with ${thread.company}` : 'Emails'} hint="Every email in the selected conversation, oldest first. Shaded ones are the prospect’s replies.">
+    <Card n={4} title={thread ? `Emails with ${thread.company}` : 'The emails'} hint="Every email in the conversation, oldest first. Shaded ones are the company’s replies.">
       {!thread ? (
-        <Empty>Emails appear here once a conversation starts.</Empty>
+        <Empty>None yet.</Empty>
       ) : (
         <ol className="flex max-h-[520px] flex-col gap-2.5 overflow-y-auto pr-1" aria-live="polite">
           {thread.messages.map((m) => (
@@ -552,18 +540,18 @@ function Reading({ thread }: { thread?: Thread }) {
   const reply = lastReply(thread);
   const intent = reply?.intent && reply.intent !== 'none' ? INTENT[reply.intent] : null;
   return (
-    <Card n={5} title="How the agent read the last reply" hint="The meaning it chose, why, and the exact words that decided it. This decides what the agent does next." className="md:col-span-2 xl:col-span-1">
+    <Card n={5} title="What the last reply means" hint="How the AI understood the latest reply, and the exact words that decided it. This decides what it does next: answer, book a meeting, or hand it to you." className="md:col-span-2 xl:col-span-1">
       {!reply ? (
-        <Empty>No reply yet. The agent reads each one within seconds of it arriving.</Empty>
+        <Empty>No reply yet.</Empty>
       ) : (
         <div className="flex flex-col gap-3.5">
           <div>
             <Label>Meaning</Label>
             <div className="mt-1">{intent ? <Tag tone={intent.tone}>{intent.label}</Tag> : <Tag tone="blue">Reading…</Tag>}</div>
           </div>
-          <div>
-            <Label>Other meanings it could have chosen</Label>
-            <div className="mt-1 flex flex-wrap gap-1.5">
+          <details className="group">
+            <summary className="cursor-pointer text-[12px] font-medium text-faint hover:text-muted">Other meanings it considered</summary>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
               {Object.entries(INTENT)
                 .filter(([key]) => key !== reply.intent)
                 .map(([key, v]) => (
@@ -572,7 +560,7 @@ function Reading({ thread }: { thread?: Thread }) {
                   </span>
                 ))}
             </div>
-          </div>
+          </details>
           <div>
             <Label>Why</Label>
             <p className="mt-0.5 text-ink">{reply.reason || '—'}</p>
@@ -599,9 +587,9 @@ function Reading({ thread }: { thread?: Thread }) {
 
 function ActionLog({ data }: { data: LiveData }) {
   return (
-    <Card n={6} title="What the agent did" hint="Every step, newest first, including when it chose not to reply." className="md:col-span-2 xl:col-span-1">
+    <Card n={6} title="Activity" hint="Everything the AI did, newest first, including when it chose not to reply." className="md:col-span-2 xl:col-span-1">
       {data.log.length === 0 ? (
-        <Empty>Each email sent, reply read and decision made will be listed here.</Empty>
+        <Empty>Nothing yet.</Empty>
       ) : (
         <ol className="max-h-[340px] overflow-y-auto pr-1" aria-live="polite">
           {data.log.map((e, i) => (
@@ -618,9 +606,9 @@ function ActionLog({ data }: { data: LiveData }) {
 
 function Meetings({ data }: { data: LiveData }) {
   return (
-    <Card n={7} title="Meetings booked" hint="30-minute calls on weekdays between 10:00 and 18:00 IST, with the calendar invite and a video link sent.">
+    <Card n={7} title="Meetings booked" hint="30-minute video calls on weekdays, 10:00–18:00 India time. The calendar invite and video link are emailed automatically.">
       {data.meetings.length === 0 ? (
-        <Empty>None yet. The agent books one when a prospect accepts a time.</Empty>
+        <Empty>None yet.</Empty>
       ) : (
         <table className="w-full text-left text-[13px]">
           <thead className="text-[12px] text-faint">
@@ -667,14 +655,14 @@ function Disagreement({ data }: { data: LiveData }) {
   const x = (i: number) => 24 + (scores.length > 1 ? (i * (W - 36)) / (scores.length - 1) : (W - 36) / 2);
   const y = (v: number) => 10 + (1 - v) * (H - 30);
   return (
-    <Card n={8} title="Disagreement score" hint="How much you changed the AI’s drafts before sending. 0 = sent as written, 1 = rejected. It should fall as the agent learns from your edits.">
+    <Card n={8} title="How much you changed the drafts" hint={GLOSSARY.disagreement}>
       {average === null ? (
-        <Empty>Appears after you review your first draft.</Empty>
+        <Empty>Shows after your first approval.</Empty>
       ) : (
         <>
           <p className="flex items-baseline gap-2">
             <span className="num text-[28px] font-semibold text-ink">{average.toFixed(2)}</span>
-            <span className="text-muted">average across {plural(scores.length, 'reviewed draft')}</span>
+            <span className="text-muted">on average · 0 = no changes, 1 = rejected</span>
           </p>
           <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-label={`Disagreement per reviewed draft: ${scores.map((s) => s.toFixed(2)).join(', ')}`}>
             <line x1="24" x2={W - 12} y1={y(0)} y2={y(0)} stroke="currentColor" className="text-line-strong" />
@@ -693,7 +681,6 @@ function Disagreement({ data }: { data: LiveData }) {
               <circle key={i} cx={x(i)} cy={y(v)} r={v >= 0.5 ? 4 : 3} className={v >= 0.5 ? 'fill-accent' : 'fill-ink'} />
             ))}
           </svg>
-          <p className="mt-1 text-[12px] text-faint">One dot per reviewed draft, oldest on the left.</p>
         </>
       )}
     </Card>

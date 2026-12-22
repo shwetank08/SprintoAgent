@@ -1,6 +1,6 @@
 // Small shared building blocks: status pills, score bars, headers, empty states, keyboard hints.
-import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { CircleHelp, type LucideIcon } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Tone } from '../lib/format';
 
@@ -16,6 +16,25 @@ export function Pill({ tone = 'zinc', children, title }: { tone?: Tone; children
   return (
     <span title={title} className={`inline-flex h-5 shrink-0 items-center gap-1 rounded px-1.5 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset ${tones[tone]}`}>
       {children}
+    </span>
+  );
+}
+
+/** A small "?" that shows a plain-language explanation on hover, focus or tap (on phones, as a note above the tab bar). */
+export function Info({ children, label = 'What does this mean?' }: { children: ReactNode; label?: string }) {
+  const id = useId();
+  return (
+    <span className="group relative inline-flex align-middle">
+      <button type="button" aria-label={label} aria-describedby={id} className="interactive -m-1 grid size-6 place-items-center rounded-full text-faint hover:text-accent focus-visible:text-accent">
+        <CircleHelp className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+      </button>
+      <span
+        id={id}
+        role="tooltip"
+        className="pointer-events-none invisible fixed inset-x-4 bottom-20 z-50 rounded-lg bg-ink px-3 py-2 lg:absolute lg:inset-x-auto lg:bottom-auto lg:top-full lg:left-1/2 lg:mt-1.5 lg:w-64 lg:-translate-x-1/2 text-[12px] leading-5 font-normal text-white opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+      >
+        {children}
+      </span>
     </span>
   );
 }

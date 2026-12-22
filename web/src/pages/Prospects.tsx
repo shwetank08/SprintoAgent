@@ -78,8 +78,8 @@ export function Prospects() {
   return (
     <>
       <PageHeader
-        title="Prospects"
-        description="Every company the agent researched, newest result per company."
+        title="Companies"
+        description="Every company the AI has looked at. Click one to see why it scored what it did."
         actions={
           <button
             type="button"
@@ -90,7 +90,7 @@ export function Prospects() {
                 const { added, crmWarning } = await importLeads(importable);
                 toast(
                   crmWarning ||
-                    (added ? `Imported ${added} qualified compan${added > 1 ? 'ies' : 'y'} into the review queue.` : 'No new qualified companies.'),
+                    (added ? `Wrote emails for ${added} compan${added > 1 ? 'ies' : 'y'}: they are waiting for your approval.` : 'No new good-fit companies.'),
                 );
                 if (added) navigate('/review');
               } catch (e) {
@@ -99,7 +99,7 @@ export function Prospects() {
             }}
           >
             <Download className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-            Import {importable.length} Qualified
+            Write emails for {importable.length} good fits
           </button>
         }
       />
@@ -181,13 +181,13 @@ export function Prospects() {
                 <thead className="border-b border-line text-[12px] text-faint">
                   <tr>
                     {header('name', 'Company', 'pl-4')}
-                    {header('stage', 'Stage')}
-                    {header('score', 'ICP Score')}
+                    {header('stage', 'Funding')}
+                    {header('score', 'Fit score')}
                     <th scope="col" className="px-3 py-2 font-medium">
-                      Certification
+                      Security certificate
                     </th>
                     <th scope="col" className="px-3 py-2 font-medium">
-                      Decision-Maker
+                      Who to email
                     </th>
                     {header('pages', 'Pages', 'hidden 2xl:table-cell')}
                     {header('status', 'Status')}
@@ -314,7 +314,7 @@ function RunPanel({ onFinished }: { onFinished: () => void }) {
           <Play className="size-4 text-faint" strokeWidth={1.5} aria-hidden="true" />
         )}
         <span className="flex min-w-0 flex-col lg:flex-row lg:items-center lg:gap-3">
-        <span className="font-medium text-ink">Run Discovery</span>
+        <span className="font-medium text-ink">Find new companies</span>
         <span className="truncate text-[12px] text-faint">
           {running ? 'A run is in progress…' : latest ? `Last run #${latest.id} · ${formatDateTime(latest.started)} · ${latest.status}` : 'No runs yet'}
         </span>

@@ -2,9 +2,9 @@ import { ArrowLeft, Check, Download, FileText, Loader2, Minus, SearchX, UserChec
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { methodTone, ReadBy } from '../components/EvidencePanel';
-import { EmptyState, ExternalLink, Pill, ScoreBar, Section } from '../components/ui';
+import { EmptyState, ExternalLink, Info, Pill, ScoreBar, Section } from '../components/ui';
 import { approveFit, useLeads, usePage, useSettings } from '../lib/api';
-import { fetchLabels, formatDateTime, formatNumber, leadStatus, pathOf, READ_METHODS, stageText } from '../lib/format';
+import { fetchLabels, formatDateTime, formatNumber, GLOSSARY, leadStatus, pathOf, READ_METHODS, signalName, stageText } from '../lib/format';
 import { certification, ladderRank, pagesRead, pagesTried, stageConfirmed, wordsRead } from '../lib/signals';
 import { useToast, useWorkspace } from '../lib/store';
 import type { Lead, Settings } from '../lib/types';
@@ -27,7 +27,7 @@ export function ProspectDetail() {
     );
   if (!lead)
     return (
-      <EmptyState icon={SearchX} title="Prospect not found" action={<Link className="btn" to="/prospects">Back to Prospects</Link>}>
+      <EmptyState icon={SearchX} title="Company not found" action={<Link className="btn" to="/prospects">Back to Companies</Link>}>
         {error || 'This record may belong to a run that was removed.'}
       </EmptyState>
     );
@@ -40,7 +40,7 @@ export function ProspectDetail() {
     <>
       <header className="border-b border-line px-4 py-4 sm:px-5 lg:px-8">
         <Link to="/prospects" className="interactive -ml-1 inline-flex min-h-10 items-center gap-1 px-1 text-[13px] text-faint hover:text-muted lg:min-h-0 lg:text-[12px]">
-          <ArrowLeft className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> Prospects
+          <ArrowLeft className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> Companies
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-2.5">
           <h1 className="text-[20px] font-semibold text-ink lg:text-[17px]">{lead.name}</h1>
@@ -53,7 +53,7 @@ export function ProspectDetail() {
           <Pill>{stageText(lead.stage)}</Pill>
           {lead.saas === false && <Pill tone="rose">Not SaaS</Pill>}
           <span className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
-            <span className="text-[12px] text-faint">ICP</span>
+            <span className="text-[12px] text-faint">Fit score</span>
             <ScoreBar score={lead.score} />
             {lead.status === 'fit_review' && (
               <button
@@ -101,34 +101,40 @@ export function ProspectDetail() {
               }}
             >
               {imported ? <Check className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> : <Download className="size-3.5" strokeWidth={1.5} aria-hidden="true" />}
-              {imported ? 'In Workspace' : 'Import to Workspace'}
+              {imported ? 'Email drafted' : 'Write the email'}
             </button>
           </span>
         </div>
         <p className="mt-2 max-w-3xl text-[13px] text-muted">{lead.evidence}</p>
         {lead.status === 'fit_review' && (
-          <p className="mt-1 max-w-3xl text-[12px] text-amber-800">
-            Fit review (score {lead.score}): the rules found some evidence but not enough to qualify on their own. Check the facts below; Approve fit
-            looks up the contact and makes it qualified.
+          <p className="mt-2 max-w-3xl rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900 ring-1 ring-amber-200 ring-inset">
+            <strong className="font-semibold">Your call:</strong> the AI found some good signs, but not enough to be sure. Read the reasons below. If you agree it fits,
+            click <strong className="font-semibold">Approve fit</strong> and it will find the right person to email.
           </p>
         )}
         {lead.approved_by && (
           <p className="mt-1 text-[12px] text-faint">
-            Approved by the {lead.approved_by} after review · score unchanged at {lead.score}
+            You approved this company after checking it.
           </p>
         )}
-        <p className="num mt-1 text-[11px] text-faint">
-          Run #{lead.run_id} · {formatDateTime(lead.run_started)} · {lead.run_mode === 'list' ? 'Monday list' : 'Funding news'}
-        </p>
+        <p className="mt-1 text-[11px] text-faint">Researched {formatDateTime(lead.run_started)}</p>
       </header>
 
       <div className="space-y-5 px-4 py-4 sm:px-5 sm:py-5 lg:px-8">
-        <div className="grid gap-4 xl:grid-cols-3">
-          <StageRubric lead={lead} settings={settings} />
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <ScoreRubric lead={lead} settings={settings} />
-          <LadderRubric lead={lead} settings={settings} />
+          <div className="flex min-w-0 flex-col gap-4">
+            <StageRubric lead={lead} />
+            <LadderRubric lead={lead} settings={settings} />
+          </div>
         </div>
-        <Trace lead={lead} maxPages={maxPages} />
+        <details className="card group">
+          <summary className="interactive flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 font-medium text-ink">
+            See the web pages it read
+            <span className="text-[12px] font-normal text-faint">{pagesRead(lead)} pages</span>
+          </summary>
+          <Trace lead={lead} maxPages={maxPages} />
+        </details>
       </div>
     </>
   );
@@ -144,35 +150,34 @@ function Verdict({ ok, children }: { ok: boolean | null; children: React.ReactNo
   );
 }
 
-function StageRubric({ lead, settings }: { lead: Lead; settings: Settings | null }) {
+function StageRubric({ lead }: { lead: Lead }) {
   const allowed = ['A', 'B', 'C'].includes(String(lead.stage));
   const confirmed = stageConfirmed(lead);
   const cert = certification(lead);
   return (
-    <Section title="1 · Stage & Eligibility" aside="Rubric">
+    <Section title="Basic checks">
       <dl className="divide-y divide-line text-[13px]">
-        <Row term="Funding stage">{stageText(lead.stage)}</Row>
-        <Row term="Rule">{settings ? `Series ${settings.stages.allowed.join('–')} only; unconfirmed → fit review` : 'Series A–C only'}</Row>
-        <Row term="Certification">
+        <Row term="Funding" info={GLOSSARY.stage}>{stageText(lead.stage)}</Row>
+        <Row term="Security certificate" info={GLOSSARY.certificate}>
           <Pill tone={cert.tone} title={cert.detail}>
             {cert.label}
           </Pill>
         </Row>
-        <Row term="B2B SaaS">{lead.saas === false ? 'No' : lead.b2b === false ? 'Not B2B' : 'Yes'}</Row>
+        <Row term="Sells software to businesses">{lead.saas === false ? 'No' : lead.b2b === false ? 'No' : 'Yes'}</Row>
       </dl>
       <div className="space-y-2 border-t border-line px-4 py-3">
         {lead.stage_quote ? (
           <>
             <blockquote className="border-l-2 border-line-strong pl-2.5 text-[12.5px] text-muted">“{lead.stage_quote}”</blockquote>
             <ExternalLink href={lead.stage_url} className="text-[12px]">
-              Funding source
+              Where we read this
             </ExternalLink>
           </>
         ) : (
-          <p className="text-[12px] text-faint">No quoted funding source.</p>
+          <p className="text-[12px] text-faint">No news source found for the funding.</p>
         )}
         <Verdict ok={allowed && confirmed ? true : allowed || lead.stage === 'unknown' ? null : false}>
-          {allowed && confirmed ? 'Eligible stage, confirmed by a source' : lead.stage === 'unknown' || !confirmed ? 'Stage not confirmed: check before outreach' : 'Outside Series A–C'}
+          {allowed && confirmed ? 'Right size of company, confirmed by the news' : lead.stage === 'unknown' || !confirmed ? 'Funding not confirmed: worth a check' : 'Too early or too big for Sprinto'}
         </Verdict>
       </div>
     </Section>
@@ -182,17 +187,24 @@ function StageRubric({ lead, settings }: { lead: Lead; settings: Settings | null
 function ScoreRubric({ lead, settings }: { lead: Lead; settings: Settings | null }) {
   const signals = settings?.signals ?? [];
   return (
-    <Section title="2 · ICP Score" aside={<span className="num">{lead.score}/100</span>}>
+    <Section
+      title={
+        <span className="inline-flex items-center gap-1.5">
+          Why it scored {lead.score} out of 100 <Info>{GLOSSARY.fit}</Info>
+        </span>
+      }
+    >
       <ul className="divide-y divide-line">
         {(signals.length ? signals : lead.points.map((_, i) => ({ name: `Signal ${i + 1}`, max: 0, computed: false, tiers: [] }))).map((s, i) => {
           const points = lead.points[i] ?? 0;
+          if (!points) return null;
           const rows = (lead.signal_evidence ?? []).filter((e) => e.signal === s.name && e.rule);
           const ev = lead.signal_evidence?.find((e) => e.signal === s.name);
           const tier = rows.length ? undefined : s.tiers.find((t) => t.points === points);   // runs before the rules table
           return (
             <li key={s.name} className="px-4 py-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] text-ink">{s.name}</span>
+                <span className="text-[13px] font-medium text-ink">{signalName(s.name)}</span>
                 <span className="num text-[12px] text-muted">
                   {points}
                   <span className="text-faint">/{s.max}</span>
@@ -208,7 +220,7 @@ function ScoreRubric({ lead, settings }: { lead: Lead; settings: Settings | null
                     <span className="min-w-0 text-muted">{row.rule}</span>
                     <ReadBy by={row.by ?? 'code'} />
                   </div>
-                  {row.quote && <blockquote className="mt-1 border-l-2 border-line-strong pl-2.5 text-[12px] text-muted">“{row.quote}”</blockquote>}
+                  {row.quote && row.quote.replace(/\W/g, "").length > 2 && <blockquote className="mt-1 border-l-2 border-line-strong pl-2.5 text-[12px] text-muted">“{row.quote}”</blockquote>}
                 </div>
               ))}
               {tier && <p className="mt-1.5 text-[12px] text-faint">{tier.rule}</p>}
@@ -217,9 +229,13 @@ function ScoreRubric({ lead, settings }: { lead: Lead; settings: Settings | null
           );
         })}
       </ul>
-      {settings && (
-        <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">
-          {settings.thresholds.qualified}+ qualifies · {settings.thresholds.review}–{settings.thresholds.qualified - 1} fit review · below {settings.thresholds.review} dropped
+      {signals.some((_, i) => !lead.points[i]) && (
+        <p className="border-t border-line px-4 py-2.5 text-[12px] text-muted">
+          <span className="text-faint">Not found: </span>
+          {signals
+            .filter((_, i) => !lead.points[i])
+            .map((s) => signalName(s.name))
+            .join(' · ')}
         </p>
       )}
     </Section>
@@ -231,18 +247,23 @@ function LadderRubric({ lead, settings }: { lead: Lead; settings: Settings | nul
   const ladder = (small ? settings?.ladder_small : settings?.ladder) ?? [];
   const rank = ladderRank(lead.role, ladder);
   return (
-    <Section title="3 · Decision-Maker Ladder" aside={small ? 'Under 50 people' : '50+ people'}>
+    <Section
+      title={
+        <span className="inline-flex items-center gap-1.5">
+          Who to email <Info>{GLOSSARY.contact}</Info>
+        </span>
+      }
+    >
       <dl className="divide-y divide-line text-[13px]">
-        <Row term="Contact">{lead.contact || <span className="text-faint">None found</span>}</Row>
-        <Row term="Role">{lead.role || <span className="text-faint">—</span>}</Row>
+        <Row term="Name">{lead.contact || <span className="text-faint">Not found yet</span>}</Row>
+        <Row term="Job title">{lead.role || <span className="text-faint">—</span>}</Row>
         <Row term="Email">
           <span className="num truncate text-[12px]">{lead.email || '—'}</span>
         </Row>
-        <Row term="Source">
-          {lead.contact_source ? `${lead.contact_source}${typeof lead.contact_confidence === 'number' ? ` · ${lead.contact_confidence}%` : ''}` : '—'}
-        </Row>
       </dl>
-      <ol className="border-t border-line px-4 py-3">
+      <details className="border-t border-line">
+        <summary className="interactive cursor-pointer px-4 py-2.5 text-[12px] text-muted hover:text-ink">Who it looks for, in order ({small ? 'small company' : '50+ people'})</summary>
+      <ol className="px-4 pb-3">
         {ladder.map((role, i) => (
           <li key={role} className={`flex items-center gap-2 py-0.5 text-[12px] capitalize ${i === rank ? 'text-ink' : 'text-faint'}`}>
             <span className="num w-5 text-[11px]">#{i + 1}</span>
@@ -250,8 +271,9 @@ function LadderRubric({ lead, settings }: { lead: Lead; settings: Settings | nul
             {i === rank && <Pill tone="emerald">Matched</Pill>}
           </li>
         ))}
-        {!ladder.length && <li className="text-[12px] text-faint">Loading ladder…</li>}
+        {!ladder.length && <li className="text-[12px] text-faint">Loading…</li>}
       </ol>
+      </details>
     </Section>
   );
 }
@@ -263,14 +285,10 @@ function Trace({ lead, maxPages }: { lead: Lead; maxPages: number }) {
   useEffect(() => setSelected(firstRead), [firstRead]);
   const { data: page, error, loading } = usePage(selected);
   return (
-    <Section
-      title="Agentic Research Trace"
-      aside={
-        <span className="num">
-          {pagesRead(lead)} read · {pagesTried(lead)}/{maxPages} tried · {formatNumber(wordsRead(lead))} words kept
-        </span>
-      }
-    >
+    <div className="border-t border-line">
+      <p className="num px-4 pt-3 text-[12px] text-faint">
+        {pagesRead(lead)} read · {pagesTried(lead)} of {maxPages} tried · {formatNumber(wordsRead(lead))} words kept
+      </p>
       {log.length === 0 ? (
         <EmptyState icon={FileText} title="No page log">
           This lead came from funding news without a readable website.
@@ -320,14 +338,17 @@ function Trace({ lead, maxPages }: { lead: Lead; maxPages: number }) {
           </div>
         </div>
       )}
-    </Section>
+    </div>
   );
 }
 
-function Row({ term, children }: { term: string; children: React.ReactNode }) {
+function Row({ term, info, children }: { term: string; info?: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-2">
-      <dt className="text-[12px] text-faint">{term}</dt>
+      <dt className="flex items-center gap-1 text-[12px] text-faint">
+        {term}
+        {info && <Info>{info}</Info>}
+      </dt>
       <dd className="min-w-0 text-right text-ink">{children}</dd>
     </div>
   );

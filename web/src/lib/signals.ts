@@ -16,9 +16,9 @@ export function certification(l: Lead): { label: string; tone: 'emerald' | 'ambe
     return { label: 'Already certified', tone: 'rose', detail: l.certified_quote || l.evidence };
   }
   const gap = l.points?.[3] ?? 0;
-  if (gap >= 15) return { label: 'No SOC 2 / ISO claim', tone: 'emerald', detail: 'A trust or security page was read and claims no certification.' };
-  if (gap >= 7) return { label: 'No trust page', tone: 'amber', detail: 'Other pages were read, but no trust or security page exists.' };
-  return { label: 'Unverified', tone: 'zinc', detail: "Nothing from the company's own site could be read." };
+  if (gap >= 15) return { label: 'None (checked)', tone: 'emerald', detail: 'Its security page was read and claims no certificate.' };
+  if (gap >= 7) return { label: 'Probably none', tone: 'amber', detail: 'Its website was read, but it has no security page.' };
+  return { label: 'Unknown', tone: 'zinc', detail: "The company's website could not be read." };
 }
 
 export function stageConfirmed(l: Lead) {
@@ -29,14 +29,14 @@ export function stageConfirmed(l: Lead) {
 export function attentionReasons(l: Lead, maxPages = 6): string[] {
   const reasons: string[] = [];
   if (l.status === 'dropped') return reasons;
-  if (l.site_unread) reasons.push('Website unreadable');
-  if (/Funding stage not confirmed/i.test(l.evidence)) reasons.push('Stage unconfirmed');
+  if (l.site_unread) reasons.push('Website could not be read');
+  if (/Funding stage not confirmed/i.test(l.evidence)) reasons.push('Funding not confirmed');
   if (l.status === 'needs_contact') reasons.push('No contact found');
   if (l.status === 'qualified' && typeof l.contact_confidence === 'number' && l.contact_confidence < 70) {
-    reasons.push(`Low-confidence contact (${l.contact_confidence}%)`);
+    reasons.push(`Contact may be wrong (${l.contact_confidence}% sure)`);
   }
-  if (pagesTried(l) >= maxPages) reasons.push(`Hit ${maxPages}-page cap`);
-  if (l.status === 'fit_review' && reasons.length === 0) reasons.push(`Borderline score (${l.score})`);
+  if (pagesTried(l) >= maxPages) reasons.push(`Read only ${maxPages} pages`);
+  if (l.status === 'fit_review' && reasons.length === 0) reasons.push(`In-between score (${l.score})`);
   return reasons;
 }
 

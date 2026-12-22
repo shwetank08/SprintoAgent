@@ -10,7 +10,7 @@ import type { Company, Decision } from '../lib/types';
 import { relatedCorrections, total } from '../lib/workspace';
 
 const REJECT_REASONS = [
-  'Not an ICP fit',
+  'Not a good fit for Sprinto',
   'Already SOC 2 / ISO 27001 certified',
   'Wrong decision-maker',
   'Existing Sprinto customer',
@@ -37,7 +37,7 @@ export function Review() {
   const [reason, setReason] = useState('');
   const [rejectReason, setRejectReason] = useState('');
   const [error, setError] = useState<{ message: string; field: string } | null>(null);
-  const [showEvidence, setShowEvidence] = useState(true);
+  const [showEvidence, setShowEvidence] = useState(false);
   const [detailOpenOnMobile, setDetailOpenOnMobile] = useState(Boolean(requested));
   const editor = useRef<HTMLTextAreaElement>(null);
   const reasonInput = useRef<HTMLInputElement>(null);
@@ -145,8 +145,8 @@ export function Review() {
     <div className="flex h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom))] flex-col lg:h-dvh">
       <div className={detailOpenOnMobile && selected ? 'hidden md:block' : ''}>
       <PageHeader
-        title="Review Queue"
-        description="The human gate: nothing is sent without your decision."
+        title="Emails to approve"
+        description="Nothing is sent until you approve it. Edit anything you like: the AI learns from your changes."
         actions={
           <span className="hidden items-center gap-3 text-[12px] text-faint md:flex">
             <span className="flex items-center gap-1">
@@ -181,7 +181,7 @@ export function Review() {
           {/* Queue */}
           <div className={`w-full shrink-0 flex-col border-r border-line md:flex md:w-80 ${detailOpenOnMobile ? 'hidden' : 'flex'}`}>
             <div className="flex h-9 items-center justify-between border-b border-line px-4 text-[12px] text-faint">
-              <span>Awaiting review</span>
+              <span>Waiting for you</span>
               <span className="num">{queue.length}</span>
             </div>
             <ul className="min-h-0 flex-1 overflow-y-auto" aria-label="Drafts awaiting review">
@@ -217,7 +217,7 @@ export function Review() {
                   <h2 className="text-[15px] font-semibold text-ink">{selected.name}</h2>
                   <Pill tone={companyStatus[selected.status].tone}>{companyStatus[selected.status].label}</Pill>
                   <Pill>{stageText(selected.stage)}</Pill>
-                  <span className="text-[12px] text-faint">ICP</span>
+                  <span className="text-[12px] text-faint">Fit score</span>
                   <ScoreBar score={total(selected)} />
                   <button
                     type="button"
@@ -226,7 +226,7 @@ export function Review() {
                     aria-pressed={showEvidence}
                   >
                     {showEvidence ? <PanelRightClose className="size-4" strokeWidth={1.5} aria-hidden="true" /> : <PanelRightOpen className="size-4" strokeWidth={1.5} aria-hidden="true" />}
-                    Evidence
+                    Why this company
                   </button>
                 </div>
 
@@ -243,10 +243,10 @@ export function Review() {
                     <Field label="To">
                       <span className="num text-ink">{settings?.recipient ?? 'info@dayoneconsulting.in'}</span>
                       <Pill tone="amber" title="Demo Day rule: every email goes to this address, never to the real contact.">
-                        Fixed demo recipient
+                        Demo test inbox
                       </Pill>
                     </Field>
-                    <Field label="Contact">
+                    <Field label="Written for">
                       {selected.contact ? (
                         <>
                           <span className="text-ink">{selected.contact}</span> <span className="text-faint">&lt;{selected.email || 'no email'}&gt;</span>
@@ -263,7 +263,7 @@ export function Review() {
 
                   <div>
                     <label htmlFor="draft" className="label mb-1.5 flex items-center justify-between">
-                      <span>{locked ? 'Sent text' : 'Draft · edit before approving'}</span>
+                      <span>{locked ? 'What was sent' : 'The email (you can edit it)'}</span>
                       <span className="num normal-case">{draft.trim().split(/\s+/).filter(Boolean).length} words</span>
                     </label>
                     <textarea
@@ -283,7 +283,7 @@ export function Review() {
                     <div className="rounded-md border border-line bg-surface px-3 py-2.5">
                       <div className="flex items-center gap-1.5 text-[12px] text-muted">
                         <History className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-                        Shaped by {related.length} past correction{related.length > 1 ? 's' : ''} (same segment and stage, matching evidence words)
+                        Written using {related.length} of your earlier edit{related.length > 1 ? 's' : ''} on similar companies
                       </div>
                       <ul className="mt-1.5 space-y-1">
                         {related.map((l) => (
@@ -343,11 +343,11 @@ export function Review() {
                       <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center">
                         <button type="button" className="btn btn-primary" onClick={() => submit('approved')} disabled={dirty || busy}>
                           <Check className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-                          {mail ? `Approve & Send via ${mail}` : 'Approve to Test Outbox'}
+                          {mail ? 'Approve and send' : 'Approve (test outbox)'}
                         </button>
                         <button type="button" className="btn" onClick={() => submit('edited')} disabled={!dirty || busy}>
                           <PencilLine className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-                          Save Edit & Train AI
+                          Send my edited version
                         </button>
                         <button
                           type="button"
@@ -362,8 +362,8 @@ export function Review() {
                       </div>
                       <p className="text-[12px] text-faint">
                         {dirty
-                          ? 'You changed the draft: saving stores the AI draft, your final text and the reason as a correction pair.'
-                          : `Approving unchanged text records a disagreement score of 0${mail ? ` and sends it from ${mail}.` : '. It goes to the test outbox until a mailbox is connected.'}`}
+                          ? 'The AI keeps its draft, your version and your reason, and writes the next emails more like yours.'
+                          : mail ? 'Sends the email as written.' : 'No mailbox connected: it goes to a test outbox.'}
                       </p>
                     </>
                   )}
@@ -371,7 +371,7 @@ export function Review() {
                   <details className="card xl:hidden">
                     <summary className="interactive flex h-10 cursor-pointer list-none items-center gap-2 px-4 text-[13px] text-muted hover:text-ink">
                       <FileSearch className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                      Evidence used for this draft
+                      Why the AI picked this company
                     </summary>
                     <EvidencePanel lead={selected} />
                   </details>
@@ -382,7 +382,7 @@ export function Review() {
                 <aside aria-label="Evidence" className="hidden w-96 shrink-0 overflow-y-auto border-l border-line bg-surface xl:block">
                   <div className="flex h-11 items-center gap-2 border-b border-line px-4 text-[13px] font-medium text-ink">
                     <BookOpenCheck className="size-4 text-faint" strokeWidth={1.5} aria-hidden="true" />
-                    Evidence Drawer
+                    Why the AI picked this company
                   </div>
                   <EvidencePanel lead={selected} />
                 </aside>

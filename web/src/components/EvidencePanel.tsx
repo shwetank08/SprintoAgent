@@ -1,5 +1,5 @@
 import { Link2 } from 'lucide-react';
-import { fetchLabels, formatNumber, pathOf, READ_METHODS, stageText } from '../lib/format';
+import { fetchLabels, formatNumber, pathOf, READ_METHODS, stageText, signalName } from '../lib/format';
 import { pagesRead, pagesTried, wordsRead } from '../lib/signals';
 import type { Lead } from '../lib/types';
 import { ExternalLink, Pill } from './ui';
@@ -13,9 +13,9 @@ export function methodTone(method: string) {
 /** Who read the fact a point rests on: our code, or Gemini (whose quote code then checked). */
 export function ReadBy({ by }: { by: string }) {
   return by === 'model' ? (
-    <Pill tone="zinc" title="Gemini reported this fact; code found its exact quote on the page">Read by Gemini</Pill>
+    <Pill tone="zinc" title="The AI (Gemini) spotted this; our code then checked the exact words are on the page">Found by AI, checked</Pill>
   ) : (
-    <Pill tone="indigo" title="Read by our own rules, with no model involved">Read by code</Pill>
+    <Pill tone="indigo" title="Found by our own rules, with no AI involved">Found by our rules</Pill>
   );
 }
 
@@ -32,7 +32,7 @@ export function EvidencePanel({ lead, maxPages = 6 }: { lead: Evidence; maxPages
 
       <div className="px-4 py-3">
         <div className="mb-2 flex items-center justify-between">
-          <span className="label">Pages scraped</span>
+          <span className="label">Web pages read</span>
           <span className="num text-[12px] text-muted">
             {pagesRead(lead)} read · {pagesTried(lead)}/{maxPages} tried · {formatNumber(wordsRead(lead))} words kept
           </span>
@@ -58,7 +58,7 @@ export function EvidencePanel({ lead, maxPages = 6 }: { lead: Evidence; maxPages
 
       {lead.stage_quote && (
         <div className="px-4 py-3">
-          <div className="label mb-1">Funding stage · {stageText(lead.stage)}</div>
+          <div className="label mb-1">Funding · {stageText(lead.stage)}</div>
           <blockquote className="border-l-2 border-line-strong pl-2.5 text-muted">“{lead.stage_quote}”</blockquote>
           <ExternalLink href={lead.stage_url} className="mt-1 inline-block text-[12px]">
             Source
@@ -67,15 +67,15 @@ export function EvidencePanel({ lead, maxPages = 6 }: { lead: Evidence; maxPages
       )}
 
       <div className="px-4 py-3">
-        <div className="label mb-2">Facts behind the score</div>
+        <div className="label mb-2">Why it scored what it did</div>
         {signals.length === 0 ? (
-          <p className="text-[12px] text-faint">No scored evidence recorded.</p>
+          <p className="text-[12px] text-faint">Nothing recorded.</p>
         ) : (
           <ul className="space-y-3">
             {signals.map((e, i) => (
               <li key={e.signal + i}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-ink">{e.signal}</span>
+                  <span className="font-medium text-ink">{signalName(e.signal)}</span>
                   <span className="flex items-center gap-1.5">
                     {e.by && <ReadBy by={e.by} />}
                     {e.points !== undefined && <span className="num text-[12px] text-muted">+{e.points}</span>}

@@ -19,7 +19,7 @@ const STATUS: Record<ThreadStatus, { label: string; tone: Tone }> = {
 const INTENT: Record<ReplyIntent, { label: string; tone: Tone }> = {
   none: { label: 'No reply yet', tone: 'zinc' },
   interested: { label: 'Interested', tone: 'emerald' },
-  counter_proposed: { label: 'Counter-proposed', tone: 'amber' },
+  counter_proposed: { label: 'Asked for other times', tone: 'amber' },
   accepted: { label: 'Accepted a time', tone: 'emerald' },
   not_interested: { label: 'Not interested', tone: 'rose' },
   out_of_office: { label: 'Out of office', tone: 'zinc' },
@@ -51,8 +51,8 @@ export function Replies() {
   return (
     <>
       <PageHeader
-        title="Replies & Booking"
-        description="The reply agent reads each answer, checks the calendar, proposes times, books the call and updates the CRM."
+        title="Replies & meetings"
+        description="The AI reads each reply, offers times and books the call. If it is unsure, it hands the conversation to you."
         actions={
           <span className="flex flex-wrap items-center gap-1.5">
             <Pill tone={providers?.mail ? 'emerald' : 'zinc'}>{providers?.mail ? `${providers.mail} connected` : 'Test outbox'}</Pill>
@@ -70,7 +70,7 @@ export function Replies() {
       ) : threads.length === 0 ? (
         <div className="grid gap-4 px-4 py-4 sm:gap-5 sm:px-5 sm:py-5 lg:grid-cols-[1fr_300px] lg:px-8 xl:grid-cols-[1fr_320px]">
           <Section title="Conversations">
-            <EmptyState icon={Inbox} title="No conversations yet" action={<Link to="/review" className="btn">Open Review Queue</Link>}>
+            <EmptyState icon={Inbox} title="No conversations yet" action={<Link to="/review" className="btn">Go to emails to approve</Link>}>
               Approving a draft sends it ({providers?.mail ? `from ${providers.mail}` : 'to the test outbox'}) and starts a conversation here.
             </EmptyState>
           </Section>
@@ -237,21 +237,21 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
             <div className="flex flex-wrap items-center gap-2">
               <button type="submit" className="btn btn-primary" disabled={working || !reply.trim()}>
                 {working ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" /> : <Send className="size-3.5" strokeWidth={1.5} aria-hidden="true" />}
-                Run Agent on Reply
+                Let the AI answer
               </button>
               {mail && (
                 <button type="button" className="btn" disabled={working} onClick={() => act('/api/agent/poll', {}, `Checked ${mail} for new replies.`)}>
                   <RefreshCw className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> Check {mail} Now
                 </button>
               )}
-              {thread.status === 'escalated' && <span className="text-[12px] text-faint">Escalated threads store replies without acting until marked handled.</span>}
+              {thread.status === 'escalated' && <span className="text-[12px] text-faint">The AI waits on this conversation until you mark it handled.</span>}
             </div>
           </form>
         )}
       </Section>
 
       {thread.proposals.length > 0 && (
-        <Section title="Times Offered">
+        <Section title="Times offered">
           <ul className="divide-y divide-line">
             {thread.proposals.map((p) => (
               <li key={p.id} className="flex items-center gap-3 px-4 py-2 text-[13px]">
@@ -264,8 +264,10 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
         </Section>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Section title="Tool Attempts" aside="Retry log">
+      <details className="card">
+        <summary className="interactive flex min-h-11 cursor-pointer items-center px-4 py-2 font-medium text-ink">Technical log (tool calls, retries, CRM)</summary>
+      <div className="grid gap-5 border-t border-line p-4 lg:grid-cols-2">
+        <Section title="Tool calls and retries">
           <ul className="max-h-72 divide-y divide-line overflow-y-auto">
             {thread.tool_attempts.map((a) => (
               <li key={a.id} className="flex items-start gap-2 px-4 py-2 text-[12px]">
@@ -280,7 +282,7 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
             ))}
           </ul>
         </Section>
-        <Section title="CRM Log" aside={<Database className="size-3.5" strokeWidth={1.5} aria-hidden="true" />}>
+        <Section title="Saved to the CRM" aside={<Database className="size-3.5" strokeWidth={1.5} aria-hidden="true" />}>
           <ul className="max-h-72 divide-y divide-line overflow-y-auto">
             {thread.crm_log.map((c) => (
               <li key={c.id} className="flex items-center gap-2 px-4 py-2 text-[12px]">
@@ -292,6 +294,7 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
           </ul>
         </Section>
       </div>
+      </details>
     </div>
   );
 }
@@ -300,13 +303,13 @@ function Rules({ data }: { data: ReturnType<typeof useThreads>['data'] }) {
   const rules = data?.rules;
   return (
     <aside className="space-y-5">
-      <Section title="Booking Rules">
+      <Section title="How it books">
         <ul className="space-y-2 px-4 py-3">
           {[
             { icon: Clock3, label: `${rules?.meeting_minutes ?? 30}-minute calls` },
             { icon: CalendarClock, label: `${rules?.days ?? 'Monday–Friday'}, ${rules?.hours ?? '10:00–18:00 IST'}` },
             { icon: CalendarClock, label: `Never back to back (${rules?.gap_minutes ?? 30} min gap)` },
-            { icon: MailCheck, label: `Person takes over after ${rules?.max_rounds ?? 3} rounds` },
+            { icon: MailCheck, label: `Hands it to you after ${rules?.max_rounds ?? 3} back-and-forths` },
           ].map(({ icon: Icon, label }) => (
             <li key={label} className="flex items-center gap-2 text-[13px] text-muted">
               <Icon className="size-4 text-faint" strokeWidth={1.5} aria-hidden="true" />
@@ -316,7 +319,9 @@ function Rules({ data }: { data: ReturnType<typeof useThreads>['data'] }) {
         </ul>
       </Section>
       {rules && (
-        <Section title="Retry Table" aside="Attempts">
+        <details className="card">
+          <summary className="interactive flex min-h-11 cursor-pointer items-center px-4 py-2 font-medium text-ink">If a tool fails, how often it retries</summary>
+          <div className="border-t border-line">
           <ul className="divide-y divide-line">
             {Object.entries(rules.retries).map(([tool, n]) => (
               <li key={tool} className="flex items-center justify-between px-4 py-1.5 text-[12px]">
@@ -328,7 +333,8 @@ function Rules({ data }: { data: ReturnType<typeof useThreads>['data'] }) {
           <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">
             Time-outs and rate limits are retried; refused access is not. A failed calendar check stops the agent; a failed CRM write is retried later.
           </p>
-        </Section>
+          </div>
+        </details>
       )}
     </aside>
   );

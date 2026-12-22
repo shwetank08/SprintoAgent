@@ -29,7 +29,7 @@ export function Learning() {
   if (ws.logs.length === 0)
     return (
       <>
-        <PageHeader title="Feedback Loop" description="Every review decision becomes training signal for the next draft." />
+        <PageHeader title="What it learned" description="Every time you approve, edit or reject an email, the AI learns how you like them written." />
         <EmptyState icon={GraduationCap} title="No review decisions yet">
           Approve, edit or reject drafts in the Review Queue. Edits are saved here as correction pairs: the AI draft, your final text and your reason.
         </EmptyState>
@@ -39,8 +39,8 @@ export function Learning() {
   return (
     <>
       <PageHeader
-        title="Feedback Loop"
-        description="Disagreement falls as drafts need fewer corrections. 0 = approved untouched, 100 = rejected."
+        title="What it learned"
+        description="This number should fall over time: it means the AI needs fewer of your changes. 0 = sent as written, 100 = rejected."
         actions={
           <span className="num text-[12px] text-faint">
             {count(ws.logs.length, 'decision')} · avg {enough ? averageDisagreement(ws.logs) : '—'}
@@ -48,7 +48,7 @@ export function Learning() {
         }
       />
       <div className="space-y-5 px-4 py-4 sm:px-5 sm:py-5 lg:px-8">
-        <Section title="Disagreement Score" aside={enough ? 'Per review, with running average' : `Trend shown after ${MIN_REVIEWS} reviews`}>
+        <Section title="How much you changed the emails" aside={enough ? 'Each email, with the running average' : `Trend shows after ${MIN_REVIEWS} emails`}>
           <div className="h-56 px-2 pt-3 pb-1">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={series} margin={{ top: 4, right: 12, left: -16, bottom: 0 }}>
@@ -77,7 +77,7 @@ export function Learning() {
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,420px)_1fr]">
           <Section
-            title="Correction Pair Library"
+            title="Your edits (the AI’s draft next to your version)"
             aside={
               <div className="relative">
                 <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-faint" strokeWidth={1.5} aria-hidden="true" />
@@ -132,7 +132,7 @@ function WeeklyTable() {
             <th scope="col" className="px-4 py-2 font-medium">Week</th>
             <th scope="col" className="hidden px-3 py-2 font-medium sm:table-cell">Role</th>
             <th scope="col" className="px-3 py-2 text-right font-medium">Reviews</th>
-            <th scope="col" className="px-4 py-2 text-right font-medium">Disagreement</th>
+            <th scope="col" className="px-4 py-2 text-right font-medium">How much changed</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
@@ -183,7 +183,7 @@ function DiffView({ log }: { log: ReviewLog }) {
     >
       <dl className="grid grid-cols-2 gap-px border-b border-line bg-line text-[12px] sm:grid-cols-4">
         {[
-          ['Disagreement', String(disagreement(log))],
+          ['How much changed', String(disagreement(log))],
           ['Words', rejected ? '—' : `+${stats.added} / −${stats.removed}`],
           ['Context', `${stageText(log.stage)} · ${log.role || 'role unknown'}`],
           ['Date', formatDate(log.date)],

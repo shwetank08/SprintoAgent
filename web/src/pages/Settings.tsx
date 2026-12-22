@@ -1,3 +1,4 @@
+import { signalName } from '../lib/format';
 import { Info, Loader2 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { PageHeader, Pill, Section } from '../components/ui';
@@ -6,10 +7,10 @@ import type { Settings as SettingsData } from '../lib/types';
 
 // `short` is shown on phones, where the tabs wrap as pills instead of scrolling sideways.
 const TABS = [
-  { id: 'rubrics', label: 'Rubrics', short: 'Rubrics' },
-  { id: 'ladder', label: 'Decision-Maker Ladder', short: 'Ladder' },
-  { id: 'guardrails', label: 'Scraping Guardrails', short: 'Guardrails' },
-  { id: 'integrations', label: 'Integrations', short: 'Integrations' },
+  { id: 'rubrics', label: 'Scoring', short: 'Scoring' },
+  { id: 'ladder', label: 'Who to email', short: 'Contacts' },
+  { id: 'guardrails', label: 'Website reading', short: 'Reading' },
+  { id: 'integrations', label: 'Connections', short: 'Connections' },
   { id: 'schedule', label: 'Schedule', short: 'Schedule' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
@@ -21,7 +22,7 @@ export function Settings() {
 
   return (
     <>
-      <PageHeader title="Settings" description="The rules the agent runs with, read from the server." />
+      <PageHeader title="How it decides" description="The fixed rules the AI follows. Nothing here changes without a code change." />
       <div className="border-b border-line">
         <div role="tablist" aria-label="Settings sections" className="flex flex-wrap gap-2 px-4 py-3 sm:px-5 md:-mb-px md:flex-nowrap md:gap-5 md:py-0 lg:px-8">
           {TABS.map((t) => (
@@ -46,8 +47,7 @@ export function Settings() {
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-4 px-4 py-4 sm:px-5 sm:py-5 lg:px-8">
         <p className="text-[12px] text-faint">
           <Info className="mr-1.5 inline size-3.5 -translate-y-px" strokeWidth={1.5} aria-hidden="true" />
-          Read-only: these values come from <code className="num text-muted">discovery.py</code> and <code className="num text-muted">scraper.py</code>. Change them there and restart
-          the server.
+          These rules are fixed in the code, so every company is judged the same way.
         </p>
         {error && <p className="text-[13px] text-rose-700">{error}</p>}
         {!data ? (
@@ -65,7 +65,7 @@ export function Settings() {
         ) : tab === 'integrations' ? (
           <Integrations s={data} />
         ) : (
-          <Section title="Daily Schedule">
+          <Section title="Daily schedule">
             <KeyValues
               rows={[
                 ['Discovery', data.schedule],
@@ -84,22 +84,22 @@ export function Settings() {
 function Rubrics({ s }: { s: SettingsData }) {
   return (
     <>
-      <Section title="Stage Rules">
+      <Section title="Which companies count">
         <KeyValues
           rows={[
-            ['Eligible', s.stages.allowed.map((x) => 'Series ' + x).join(', ')],
-            ['Dropped', 'Seed, Series D or later, public companies (when a source quotes it)'],
-            ['Unconfirmed stage', s.stages.unknown],
-            ['Already SOC 2 / ISO 27001 certified', 'Dropped before scoring'],
-            ['Not B2B SaaS', 'Dropped'],
+            ['Who Sprinto sells to', 'Growing startups: ' + s.stages.allowed.map((x) => 'Series ' + x).join(', ')],
+            ['Too early or too big', 'Seed, Series D or later, public companies: not a lead'],
+            ['Funding not confirmed', 'You check it first'],
+            ['Already has a security certificate', 'Not a lead'],
+            ['Not software sold to businesses', 'Not a lead'],
           ]}
         />
       </Section>
       <Section
-        title="ICP Scoring · 100 points"
+        title="How the fit score is added up (100 points)"
         aside={
           <span className="num">
-            {s.thresholds.qualified}+ qualified · {s.thresholds.review}+ review
+            {s.thresholds.qualified}+ good fit · {s.thresholds.review}–{s.thresholds.qualified - 1} you check
           </span>
         }
       >
@@ -107,8 +107,8 @@ function Rubrics({ s }: { s: SettingsData }) {
           {s.signals.map((sig) => (
             <li key={sig.name} className="px-4 py-3">
               <div className="flex items-center gap-2">
-                <span className="font-medium text-ink">{sig.name}</span>
-                {sig.computed && <Pill tone="indigo">Computed by code</Pill>}
+                <span className="font-medium text-ink">{signalName(sig.name)}</span>
+                {sig.computed && <Pill tone="indigo">Our rules only</Pill>}
                 <span className="num ml-auto text-muted">{sig.max} pts</span>
               </div>
               <ul className="mt-2 space-y-1">
@@ -116,7 +116,7 @@ function Rubrics({ s }: { s: SettingsData }) {
                   <li key={i} className="flex items-start gap-3 text-[12px]">
                     <span className="num w-6 shrink-0 text-right text-ink">{t.points}</span>
                     <span className="min-w-0 flex-1 text-muted">{t.rule}</span>
-                    {t.by && <Pill tone={t.by === 'model' ? 'zinc' : 'indigo'}>{t.by === 'model' ? 'Gemini' : t.by === 'code' ? 'Code' : 'Code or Gemini'}</Pill>}
+                    {t.by && <Pill tone={t.by === 'model' ? 'zinc' : 'indigo'}>{t.by === 'model' ? 'AI, checked' : t.by === 'code' ? 'Our rules' : 'Rules or AI'}</Pill>}
                   </li>
                 ))}
               </ul>
