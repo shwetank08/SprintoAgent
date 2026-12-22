@@ -237,6 +237,12 @@ export function Review() {
                       </span>
                     </Field>
                     <Field label="To">
+                      <span className="num text-ink">{settings?.recipient ?? 'info@dayoneconsulting.in'}</span>
+                      <Pill tone="amber" title="Demo Day rule: every email goes to this address, never to the real contact.">
+                        Fixed demo recipient
+                      </Pill>
+                    </Field>
+                    <Field label="Contact">
                       {selected.contact ? (
                         <>
                           <span className="text-ink">{selected.contact}</span> <span className="text-faint">&lt;{selected.email || 'no email'}&gt;</span>

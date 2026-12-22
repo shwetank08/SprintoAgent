@@ -108,6 +108,7 @@ After you approve a draft, the reply agent ([reply_agent.py](reply_agent.py), bu
 
 - **Tools:** `check_calendar`, `propose_time` (sends email), `book_meeting`, `update_crm`. Reading the reply is done by Gemini Flash-Lite.
 - **Booking rules:** 30-minute calls, weekdays 10:00–18:00 IST, never back to back (30 minutes free on each side), up to 3 times per email, a person takes over after 3 rounds.
+- **Fixed recipient (Demo Day rule):** every email and calendar invite goes to `info@dayoneconsulting.in`, set as `RECIPIENT` in [reply_agent.py](reply_agent.py). The contact the research found is only used for the greeting and shown in the dashboard; no real prospect is ever emailed.
 - **Safety:** an email is never sent twice for the same step, a time is only booked if it was offered and is still free, and anything the agent cannot handle safely is handed to you on the Replies page.
 - **Memory:** LangGraph saves each conversation's state in the same SQLite file, so a thread can wait days for a reply and resume.
 
@@ -120,7 +121,7 @@ Without Google connected, approved emails go to the local **test outbox**, you p
 3. Under **Google Auth Platform**, set up the consent screen as **External** and add your own Google account as a **test user**.
 4. Under **Clients**, create an **OAuth client** of type **Desktop app**, download its JSON and save it as `data/google_client.json` (the `data/` folder is git-ignored).
 5. Run `python adapters.py connect`, sign in and allow access. The token is saved to `data/google_token.json`.
-6. Restart the server. Approvals now send from your Gmail, replies are read every 5 minutes, and free/busy and bookings use your calendar.
+6. Restart the server. Approvals now send from your Gmail, replies are picked up within about 10 seconds (`GMAIL_POLL_SECONDS` in `.env` changes this), and free/busy and bookings use your calendar.
 
 The agent asks only for: sending email, reading mail (to find replies in the threads it started), creating events and reading free/busy times. While the Google app is in **Testing** status, Google expires the sign-in after 7 days: run `python adapters.py connect` again when that happens. `python adapters.py` shows the current status and `python adapters.py disconnect` goes back to the test outbox.
 

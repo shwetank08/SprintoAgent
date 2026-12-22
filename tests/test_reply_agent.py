@@ -107,9 +107,27 @@ class AgentTests(unittest.TestCase):
         tid = self.start(agent)
         self.assertIsNone(agent.send_outreach(self.draft_id))
         self.assertEqual(len(self.mail.sent), 1)
-        self.assertEqual(self.mail.sent[0]["to"], "jane@acme.com")
+        self.assertEqual(self.mail.sent[0]["to"], "info@dayoneconsulting.in")   # never the real contact
         thread = self.rows("SELECT status, crm_logged FROM threads WHERE id=?", tid)[0]
         self.assertEqual((thread["status"], thread["crm_logged"]), ("waiting", 1))   # nothing owed to the CRM yet
+
+    def test_every_email_and_invite_goes_to_the_fixed_demo_recipient(self):
+        booked = []
+        self.cal.create_event = lambda start, end, summary, attendee, description, key: booked.append(attendee) or "evt"
+        agent = self.agent({"intent": "interested"}, {"intent": "accepted", "option": 1})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Sure")
+        agent.receive_reply(tid, "The first one")
+        self.assertEqual({m["to"] for m in self.mail.sent}, {reply_agent.RECIPIENT})
+        self.assertEqual(booked, [reply_agent.RECIPIENT])
+        self.assertTrue(self.mail.sent[0]["body"].startswith("Hi Jane,"))   # the contact still shapes the greeting
+
+    def test_a_company_without_a_contact_email_can_still_be_sent(self):
+        with discovery.connect() as db:
+            db.execute("UPDATE contacts SET email=''")
+        agent = self.agent()
+        self.start(agent)
+        self.assertEqual(self.mail.sent[0]["to"], reply_agent.RECIPIENT)
 
     def test_interested_reply_checks_calendar_then_proposes_three_valid_times(self):
         agent = self.agent({"intent": "interested"})
@@ -359,6 +377,23 @@ class GmailAdapterTests(unittest.TestCase):
         sent = Service.events_api.inserted[0]
         self.assertEqual(sent["sendUpdates"], "all")
         self.assertEqual(sent["body"]["attendees"], [{"email": "a@b.com"}])
+
+    def test_own_address_is_looked_up_once(self):
+        calls = []
+
+        class Request:
+            def execute(self, num_retries=0):
+                calls.append(1)
+                return {"emailAddress": "SprintoAgent@gmail.com"}
+
+        class Users:
+            def getProfile(self, userId):
+                return Request()
+
+        mailbox = adapters.GmailMailbox(type("S", (), {"users": lambda self: Users()})())
+        self.assertEqual(mailbox.own_address(), "sprintoagent@gmail.com")
+        mailbox.own_address()
+        self.assertEqual(len(calls), 1)
 
     def test_errors_are_classified(self):
         class HttpError(Exception):

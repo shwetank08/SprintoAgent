@@ -139,6 +139,7 @@ class GmailMailbox:
 
     def __init__(self, service=None):
         self._service = service
+        self._address = None
 
     @property
     def service(self):
@@ -147,7 +148,10 @@ class GmailMailbox:
         return self._service
 
     def own_address(self):
-        return _call(self.service.users().getProfile(userId="me"))["emailAddress"].lower()
+        """The connected account's address, looked up once (polling runs every few seconds)."""
+        if self._address is None:
+            self._address = _call(self.service.users().getProfile(userId="me"))["emailAddress"].lower()
+        return self._address
 
     def send(self, to, subject, body, key, thread_ref=None):
         users = self.service.users()

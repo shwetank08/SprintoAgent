@@ -27,6 +27,9 @@ DAY_START, DAY_END = 10, 18                      # 10:00–18:00 IST
 WORKING_DAYS_AHEAD = 10
 SLOTS_PER_PROPOSAL = 3
 MAX_ROUNDS = 3                                   # proposal rounds before a person takes over
+# Demo Day rule: every email and calendar invite goes to this one address, never to the real contact the
+# research found. The contact is still used for the greeting and shown in the dashboard.
+RECIPIENT = "info@dayoneconsulting.in"
 INTENTS = ["interested", "counter_proposed", "accepted", "not_interested", "out_of_office", "wrong_person", "unclear"]
 
 # Decision 4: attempts per tool. Waits between attempts come from BACKOFF (1 s, then 2 s).
@@ -215,11 +218,8 @@ class ReplyAgent:
         with discovery.connect() as db:
             if db.execute("SELECT 1 FROM messages WHERE sent_key=?", (key,)).fetchone():
                 return None
-            row = db.execute("""SELECT t.provider_thread_id, ct.email FROM threads t
-                                LEFT JOIN contacts ct ON ct.id = t.contact_id WHERE t.id=?""", (thread_id,)).fetchone()
-        if not row["email"]:
-            raise PermanentError("The contact has no email address.")
-        sent = self.mailbox.send(row["email"], subject, body, key, row["provider_thread_id"])
+            row = db.execute("SELECT provider_thread_id FROM threads WHERE id=?", (thread_id,)).fetchone()
+        sent = self.mailbox.send(RECIPIENT, subject, body, key, row["provider_thread_id"])
         with discovery.connect() as db:
             db.execute("""INSERT INTO messages (thread_id, direction, subject, body, sent_key, created)
                           VALUES (?,?,?,?,?,?)""", (thread_id, "out", subject, body, key, store.now()))
@@ -308,7 +308,7 @@ class ReplyAgent:
             if not is_free(start, busy):
                 raise SlotTaken()
             return self.calendar.create_event(
-                start, end, f"Sprinto × {state.get('company', '')}", state.get("contact_email", ""),
+                start, end, f"Sprinto × {state.get('company', '')}", RECIPIENT,
                 "30-minute intro call booked by the Sprinto outbound agent.", key)
 
         try:

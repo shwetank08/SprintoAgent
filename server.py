@@ -2,6 +2,7 @@
 import argparse
 import gzip
 import json
+import os
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -56,8 +57,17 @@ def agent():
         return _agent[0]
 
 
-def poll_gmail(stop, every=300):
-    """Check Gmail for replies every 5 minutes while Gmail is connected."""
+def poll_seconds():
+    """How often to check Gmail. Demo Day replies arrive within seconds, so the default is 10 s."""
+    try:
+        return max(3, int(os.environ.get("GMAIL_POLL_SECONDS", "10")))
+    except ValueError:
+        return 10
+
+
+def poll_gmail(stop, every=None):
+    """Check open conversations for new Gmail replies while Gmail is connected."""
+    every = every or poll_seconds()
     while not stop.wait(every):
         if adapters.google_ready():
             try:
@@ -120,6 +130,7 @@ class Handler(BaseHTTPRequestHandler):
             data = discovery.settings()
             connected = adapters.status()
             data["providers"].update(gmail=connected["gmail"], calendar=connected["calendar"])
+            data["recipient"] = reply_agent.RECIPIENT
             self.send_json(200, data)
             return
         if url.path == "/api/workspace":
@@ -127,6 +138,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if url.path == "/api/threads":
             self.send_json(200, {"threads": reply_agent.list_threads(), "providers": adapters.status(),
+                                 "recipient": reply_agent.RECIPIENT,
                                  "rules": {"meeting_minutes": 30, "hours": "10:00–18:00 IST", "days": "Monday–Friday",
                                            "gap_minutes": 30, "max_rounds": reply_agent.MAX_ROUNDS,
                                            "retries": reply_agent.RETRY_TABLE}})

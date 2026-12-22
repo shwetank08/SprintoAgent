@@ -165,6 +165,11 @@ class ServerTests(unittest.TestCase):
         data = json.loads(body)
         self.assertEqual(data["rules"]["retries"]["check_calendar"], 3)
         self.assertFalse(data["providers"]["gmail"])
+        self.assertEqual(data["recipient"], "info@dayoneconsulting.in")
+        with patch.dict(os.environ, {"GMAIL_POLL_SECONDS": "10"}):
+            self.assertEqual(server.poll_seconds(), 10)
+        with patch.dict(os.environ, {"GMAIL_POLL_SECONDS": "1"}):
+            self.assertEqual(server.poll_seconds(), 3)    # never hammer Gmail
         status, _ = self.request("POST", "/api/threads/999/reply", json.dumps({"text": "hi"}))
         self.assertEqual(status, 404)
 

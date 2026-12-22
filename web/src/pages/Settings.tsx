@@ -65,7 +65,7 @@ export function Settings() {
             <KeyValues
               rows={[
                 ['Discovery', data.schedule],
-                ['Gmail replies', 'Checked every 5 minutes while Gmail is connected'],
+                ['Gmail replies', 'Checked every 10 seconds while Gmail is connected'],
                 ['How to enable', 'Set DISCOVERY_MODE=live in .env: one funding-news run each weekday at 08:00'],
                 ['Credits', 'Each run uses Gemini, Hunter and Firecrawl free-tier quota'],
               ]}
@@ -173,7 +173,7 @@ function Integrations({ s }: { s: SettingsData }) {
     ['Gemini', s.providers.gemini, `Model ${s.model} · scoring and stage checks`],
     ['Hunter.io', s.providers.hunter, 'Contact lookup for confirmed Series A–C fits only'],
     ['Firecrawl', s.providers.firecrawl, 'Renders JavaScript pages'],
-    ['Gmail (OAuth)', s.providers.gmail, s.providers.gmail ? 'Approvals send from your Gmail; replies are read every 5 minutes' : 'Not connected: approvals go to the test outbox'],
+    ['Gmail (OAuth)', s.providers.gmail, s.providers.gmail ? 'Approvals send from your Gmail; replies are checked every 10 seconds' : 'Not connected: approvals go to the test outbox'],
     ['Google Calendar', s.providers.calendar, s.providers.calendar ? 'Free/busy and bookings use your calendar' : 'Not connected: only meetings booked here count as busy'],
   ];
   return (

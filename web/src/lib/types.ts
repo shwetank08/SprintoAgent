@@ -77,6 +77,7 @@ export interface DiscoverySnapshot {
 }
 
 export interface Settings {
+  recipient?: string;   // every email and invite goes here (Demo Day rule)
   signals: { name: string; max: number; computed: boolean; tiers: { points: number; rule: string }[] }[];
   thresholds: { qualified: number; review: number };
   stages: { allowed: string[]; dropped: string[]; unknown: string };
@@ -216,5 +217,6 @@ export interface Providers {
 export interface ThreadsResponse {
   threads: Thread[];
   providers: Providers;
+  recipient: string;
   rules: { meeting_minutes: number; hours: string; days: string; gap_minutes: number; max_rounds: number; retries: Record<string, number> };
 }

@@ -98,7 +98,7 @@ export function Replies() {
               ))}
             </ul>
           </Section>
-          {selected && <ThreadView key={selected.id} thread={selected} gmail={Boolean(providers?.gmail)} onChange={reload} />}
+          {selected && <ThreadView key={selected.id} thread={selected} gmail={Boolean(providers?.gmail)} recipient={data?.recipient ?? ''} onChange={reload} />}
           <Rules data={data} />
         </div>
       )}
@@ -106,7 +106,7 @@ export function Replies() {
   );
 }
 
-function ThreadView({ thread, gmail, onChange }: { thread: Thread; gmail: boolean; onChange: () => void }) {
+function ThreadView({ thread, gmail, recipient, onChange }: { thread: Thread; gmail: boolean; recipient: string; onChange: () => void }) {
   const toast = useToast();
   const [reply, setReply] = useState('');
   const [working, setWorking] = useState(false);
@@ -156,7 +156,11 @@ function ThreadView({ thread, gmail, onChange }: { thread: Thread; gmail: boolea
             <Pill tone={STATUS[thread.status].tone}>{STATUS[thread.status].label}</Pill>
           </span>
         }
-        aside={<span className="num">{thread.contact ? `${thread.contact} <${thread.email}>` : 'No contact'}</span>}
+        aside={
+          <span className="num" title="Every email goes to the fixed Demo Day address; the contact is who the research found.">
+            to {recipient} · contact {thread.contact || 'unknown'}
+          </span>
+        }
       >
         <dl className="grid grid-cols-2 gap-px border-b border-line bg-line text-[12px] md:grid-cols-3">
           {[
@@ -207,7 +211,7 @@ function ThreadView({ thread, gmail, onChange }: { thread: Thread; gmail: boolea
             }}
           >
             <label htmlFor="reply" className="label">
-              {gmail ? 'Replies arrive from Gmail every 5 minutes. To add one by hand, paste it here' : "Paste the prospect's reply"}
+              {gmail ? 'Replies from Gmail are picked up within about 10 seconds. To add one by hand, paste it here' : "Paste the prospect's reply"}
             </label>
             <textarea
               id="reply"
