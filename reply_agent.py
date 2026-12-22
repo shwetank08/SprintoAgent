@@ -2,20 +2,19 @@
 
 After the Growth Lead approves an email, this agent handles the conversation: it reads each reply, checks the
 calendar, proposes times, books the meeting and keeps the CRM current. One LangGraph run per incoming reply;
-the state is saved (checkpointed) in SQLite between replies, so a thread can wait for days and resume.
+the state is saved (checkpointed) in the database between replies, so a thread can wait for days and resume.
 """
 import json
-import sqlite3
 import threading
 import time
 import urllib.error
 from datetime import datetime, timedelta, timezone
 from typing import TypedDict
 
-from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 
 import adapters
+import db as db_layer
 import discovery
 import store
 from adapters import PermanentError, SlotTaken, TransientError, classify_error
@@ -298,7 +297,7 @@ class ReplyAgent:
             return {"escalation": f"The proposed times could not be sent ({failed.error})."}
         with discovery.connect() as db:
             db.execute("UPDATE proposals SET status='superseded' WHERE thread_id=? AND status='offered'", (tid,))
-            db.executemany("INSERT OR IGNORE INTO proposals (thread_id, round, start, end) VALUES (?,?,?,?)",
+            db.executemany("INSERT INTO proposals (thread_id, round, start, end) VALUES (?,?,?,?) ON CONFLICT DO NOTHING",
                            [(tid, round_, s, (datetime.fromisoformat(s) + MEETING).isoformat()) for s in slots])
         return {"times_proposed": slots, "all_proposed": state.get("all_proposed", []) + slots, "reply_round": round_,
                 "meeting_status": "proposed", "calendar_checked": False, "free_slots": [],
@@ -357,12 +356,15 @@ class ReplyAgent:
 
     def update_crm(self, state):
         """Record the latest event. A failure leaves crm_logged false and is retried on the next run."""
-        tid = state["thread_id"]
         event = state.get("last_event") or state.get("reply_status", "")
+        return {"crm_logged": self._log_crm(state["thread_id"], event, state.get("company", ""))}
+
+    def _log_crm(self, tid, event, detail):
+        """Send one event, and any earlier ones that failed, to the CRM. True when nothing is owed."""
         with discovery.connect() as db:
             owed = [dict(r) for r in db.execute("SELECT id, event, detail FROM crm_log WHERE thread_id=? AND status='failed'", (tid,))]
         logged = True
-        for item in owed + [{"id": None, "event": event, "detail": state.get("company", "")}]:
+        for item in owed + [{"id": None, "event": event, "detail": detail}]:
             try:
                 self.call_tool(tid, "update_crm", lambda item=item: self.crm.record(tid, item["event"], item["detail"]))
                 status = "logged"
@@ -374,7 +376,7 @@ class ReplyAgent:
                 else:
                     db.execute("INSERT INTO crm_log (thread_id, event, detail, status, created) VALUES (?,?,?,?,?)",
                                (tid, item["event"], item["detail"], status, store.now()))
-        return {"crm_logged": logged}
+        return logged
 
     # ---------------------------------------------------------------- Decision 3: edges
 
@@ -415,6 +417,9 @@ class ReplyAgent:
                                lambda: self._send(tid, f"draft{draft_id}:outreach", f"Compliance at {row['name']}", row["final"]))
             except ToolFailed as failed:
                 self._set_thread(tid, status="escalated", escalation=f"The email could not be sent ({failed.error}).")
+                return tid
+            if not self._log_crm(tid, "email sent", row["name"]):
+                self._set_thread(tid, crm_logged=0)          # retried with the thread's next CRM update
             return tid
 
     def receive_reply(self, thread_id, text, provider_message_id=None):
@@ -438,9 +443,8 @@ class ReplyAgent:
                                      escalation="A new reply arrived after the conversation ended. Please read it.")
                 return self._thread_state(thread_id)
             config = {"configurable": {"thread_id": f"thread-{thread_id}"}}
-            conn = sqlite3.connect(discovery.DB_PATH, check_same_thread=False)
-            try:
-                app = self.graph.compile(checkpointer=SqliteSaver(conn))
+            with db_layer.checkpointer(discovery.DB_PATH) as saver:
+                app = self.graph.compile(checkpointer=saver)
                 fresh = not app.get_state(config).values
                 run_input = {"thread_id": thread_id, "company": thread["company"], "contact_name": thread["contact_name"] or "",
                              "contact_email": thread["contact_email"] or "", "latest_reply": text, "escalation": "",
@@ -450,8 +454,6 @@ class ReplyAgent:
                     run_input.update(reply_status="none", calendar_checked=False, free_slots=[], times_proposed=[],
                                      all_proposed=[], reply_round=0, meeting_status="none", crm_logged=True)
                 state = app.invoke(run_input, config)
-            finally:
-                conn.close()
             with discovery.connect() as db:
                 db.execute("UPDATE messages SET intent=?, reason=?, quote=? WHERE id=?",
                            (state.get("reply_status"), state.get("reply_reason", ""), state.get("reply_quote", ""), message_id))

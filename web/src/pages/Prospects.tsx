@@ -87,8 +87,11 @@ export function Prospects() {
             disabled={importable.length === 0}
             onClick={async () => {
               try {
-                const added = await importLeads(importable);
-                toast(added ? `Imported ${added} qualified compan${added > 1 ? 'ies' : 'y'} into the review queue.` : 'No new qualified companies.');
+                const { added, crmWarning } = await importLeads(importable);
+                toast(
+                  crmWarning ||
+                    (added ? `Imported ${added} qualified compan${added > 1 ? 'ies' : 'y'} into the review queue.` : 'No new qualified companies.'),
+                );
                 if (added) navigate('/review');
               } catch (e) {
                 toast(e instanceof Error ? e.message : 'The import failed.');

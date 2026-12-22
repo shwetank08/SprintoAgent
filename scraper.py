@@ -11,7 +11,7 @@ import ipaddress
 import json
 import socket
 import re
-import sqlite3
+import db as db_layer
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -79,15 +79,10 @@ OUTCOME_METHOD = {"ok": "plain", "notFound": "missing", "blocked": "blocked", "n
 
 @contextmanager
 def cache_db():
-    CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(CACHE_PATH, timeout=20)
-    try:
-        with db:
-            db.execute("CREATE TABLE IF NOT EXISTS page_cache "
-                       "(url TEXT PRIMARY KEY, fetched TEXT NOT NULL, payload TEXT NOT NULL)")
-            yield db
-    finally:
-        db.close()
+    with db_layer.open_db(CACHE_PATH) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS page_cache "
+                   "(url TEXT PRIMARY KEY, fetched TEXT NOT NULL, payload TEXT NOT NULL)")
+        yield db
 
 
 def cached(url):
@@ -100,7 +95,8 @@ def cached(url):
 
 def remember(url, page):
     with cache_db() as db:
-        db.execute("INSERT OR REPLACE INTO page_cache(url, fetched, payload) VALUES(?,?,?)",
+        db.execute("INSERT INTO page_cache(url, fetched, payload) VALUES(?,?,?) "
+                   "ON CONFLICT(url) DO UPDATE SET fetched=excluded.fetched, payload=excluded.payload",
                    (url, datetime.now().isoformat(timespec="seconds"), json.dumps(page, ensure_ascii=False)))
 
 

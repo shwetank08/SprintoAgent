@@ -4,7 +4,7 @@ import html
 import json
 import os
 import re
-import sqlite3
+import db as db_layer
 import threading
 import time
 import urllib.error
@@ -94,14 +94,9 @@ def load_env():
 
 @contextmanager
 def connect():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(DB_PATH, timeout=20)
-    db.row_factory = sqlite3.Row
-    try:
-        with db:
-            yield db
-    finally:
-        db.close()
+    """The app's database: data/growth.sqlite3, or Postgres when DATABASE_URL is set (see db.py)."""
+    with db_layer.open_db(DB_PATH) as db:
+        yield db
 
 
 def init_db():
@@ -657,6 +652,7 @@ def evaluate_company(name, stage, news, domain, warnings):
 
 
 _run_lock = threading.Lock()
+STUCK_MINUTES = 10
 
 
 def start_run(mode="live", trigger="manual", scheduled_day=None, domains=None):
@@ -669,6 +665,10 @@ def start_run(mode="live", trigger="manual", scheduled_day=None, domains=None):
         raise ValueError("Set GEMINI_API_KEY before running live discovery.")
     with _run_lock:
         with connect() as db:
+            # A run still "running" after STUCK_MINUTES was cut off (a serverless function ends at 5 minutes).
+            cutoff = (datetime.now().astimezone() - timedelta(minutes=STUCK_MINUTES)).isoformat(timespec="seconds")
+            db.execute("UPDATE runs SET status='interrupted', finished=? WHERE status='running' AND started < ?",
+                       (now(), cutoff))
             if db.execute("SELECT 1 FROM runs WHERE status='running'").fetchone():
                 raise ValueError("A discovery run is already in progress.")
             if scheduled_day and db.execute("SELECT 1 FROM runs WHERE scheduled_day=?", (scheduled_day,)).fetchone():
@@ -677,9 +677,13 @@ def start_run(mode="live", trigger="manual", scheduled_day=None, domains=None):
                 "INSERT INTO runs(started,mode,trigger,status,scheduled_day) VALUES(?,?,?,'running',?)",
                 (now(), mode, trigger, scheduled_day))
             run_id = cursor.lastrowid
+    if os.environ.get("VERCEL"):
+        # Vercel may freeze a function once it has answered, so the run finishes before the answer.
+        execute_run(run_id, domains if mode == "list" else None)
+    else:
         threading.Thread(target=execute_run, args=(run_id, domains if mode == "list" else None),
                          daemon=True).start()
-        return run_id
+    return run_id
 
 
 def execute_run(run_id, domains=None):
@@ -690,7 +694,7 @@ def execute_run(run_id, domains=None):
         with connect() as db:
             for lead in leads:
                 domain = lead.get("domain") or "name:" + normalize_name(lead["name"])
-                db.execute("INSERT OR IGNORE INTO leads(run_id,domain,payload) VALUES(?,?,?)",
+                db.execute("INSERT INTO leads(run_id,domain,payload) VALUES(?,?,?) ON CONFLICT DO NOTHING",
                            (run_id, domain, json.dumps(lead, ensure_ascii=False)))
     except Exception as error:
         status = "failed"

@@ -6,8 +6,11 @@ corrections, disagreement scores) are the same ones the dashboard used, ported f
 """
 import json
 import re
+import time
+import uuid
 from datetime import datetime, timezone
 
+import db as db_layer
 import discovery
 
 SCHEMA = """
@@ -104,6 +107,12 @@ CREATE TABLE IF NOT EXISTS tool_attempts (
     error TEXT NOT NULL DEFAULT '',
     created TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS crm_links (          -- the CRM deal opened for a conversation (HubSpot)
+    thread_id INTEGER PRIMARY KEY REFERENCES threads(id), deal_id TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS leases (             -- jobs only one server copy may do at a time (the inbox check)
+    name TEXT PRIMARY KEY, holder TEXT NOT NULL, until DOUBLE PRECISION NOT NULL
+);
 CREATE INDEX IF NOT EXISTS contacts_company ON contacts(company_id);
 CREATE INDEX IF NOT EXISTS drafts_company ON drafts(company_id);
 CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread_id);
@@ -117,10 +126,20 @@ MIN_REVIEWS = 5
 def init():
     with discovery.connect() as db:
         db.executescript(SCHEMA)
-        have = {row[1] for row in db.execute("PRAGMA table_info(messages)")}
+        have = db_layer.columns(db, "messages")
         for column in ("reason", "quote"):                 # databases made before these columns existed
             if column not in have:
                 db.execute(f"ALTER TABLE messages ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+
+
+def claim(name, seconds):
+    """True for exactly one caller until `seconds` pass, even across server copies sharing the database."""
+    holder, moment = uuid.uuid4().hex, time.time()
+    with discovery.connect() as db:
+        db.execute("INSERT INTO leases (name, holder, until) VALUES (?,?,?) ON CONFLICT(name) DO UPDATE "
+                   "SET holder=excluded.holder, until=excluded.until WHERE leases.until <= ?",
+                   (name, holder, moment + seconds, moment))
+        return db.execute("SELECT holder FROM leases WHERE name=?", (name,)).fetchone()[0] == holder
 
 
 def now():

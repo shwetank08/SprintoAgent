@@ -65,15 +65,20 @@ def poll_seconds():
         return 10
 
 
+def check_mail_if_due():
+    """Check open conversations for new replies, at most once per interval across every server copy."""
+    if adapters.mail_connected() and store.claim("mail-check", poll_seconds()):
+        try:
+            agent().poll()
+        except Exception as error:   # a failed poll is retried next time; the agent logs tool failures itself
+            print(f"Mail check failed: {error}", flush=True)
+
+
 def poll_mail(stop, every=None):
-    """Check open conversations for new replies while a mailbox (Zoho, Gmail...) is connected."""
+    """On a laptop: check for replies in the background. (On Vercel the dashboard's refresh does it.)"""
     every = every or poll_seconds()
     while not stop.wait(every):
-        if adapters.mail_connected():
-            try:
-                agent().poll()
-            except Exception as error:   # a failed poll is retried next time; the agent logs tool failures itself
-                print(f"Mail check failed: {error}", flush=True)
+        check_mail_if_due()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -130,17 +135,19 @@ class Handler(BaseHTTPRequestHandler):
             data = discovery.settings()
             connected = adapters.status()
             data["providers"].update(gmail=connected["gmail"], calendar=connected["calendar"],
-                                     mail=connected["mail"], mail_address=connected["mail_address"])
+                                     mail=connected["mail"], mail_address=connected["mail_address"],
+                                     crm=connected["crm"])
             data["recipient"] = reply_agent.RECIPIENT
             self.send_json(200, data)
             return
         if url.path == "/api/live":                         # everything the Live page shows, polled every few seconds
+            check_mail_if_due()                             # on Vercel this refresh is what notices new replies
             connected = adapters.status()
             self.send_json(200, {"workspace": store.get_workspace(), "threads": reply_agent.list_threads(),
                                  **reply_agent.live_summary(), "recipient": reply_agent.RECIPIENT,
                                  "operator": os.environ.get("OPERATOR_NAME", "").strip(),
                                  "providers": {"mail": connected["mail"], "mail_address": connected["mail_address"],
-                                               "calendar": connected["calendar"]}})
+                                               "calendar": connected["calendar"], "crm": connected["crm"]}})
             return
         if url.path == "/api/workspace":
             self.send_json(200, store.get_workspace())
@@ -195,7 +202,13 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/workspace/import":
                 ids = {int(i) for i in self.read_json().get("lead_ids", [])}
                 leads = [lead for lead in discovery.all_leads() if lead["id"] in ids]   # never trust lead data from the page
-                self.send_json(200, {"added": store.import_leads(leads), "workspace": store.get_workspace()})
+                added = store.import_leads(leads)
+                warning = ""
+                try:
+                    adapters.crm().sync_leads(leads)              # HubSpot: companies and contacts as leads
+                except (adapters.TransientError, adapters.PermanentError) as error:
+                    warning = f"Imported, but the CRM was not updated: {error}"
+                self.send_json(200, {"added": added, "workspace": store.get_workspace(), "crm_warning": warning})
             elif path == "/api/workspace/decide":
                 body = self.read_json(65536)
                 kind, draft_id = store.decide(int(body.get("id", 0)), body.get("kind"), body.get("text", ""), body.get("reason", ""))

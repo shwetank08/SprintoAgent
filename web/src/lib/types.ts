@@ -89,7 +89,7 @@ export interface Settings {
   list_limit: number;
   model: string;
   /** mail: the connected mailbox's name ("Zoho Mail", "Gmail"), or "" while approvals go to the test outbox. */
-  providers: { gemini: boolean; hunter: boolean; gmail: boolean; calendar: boolean; mail: string; mail_address: string };
+  providers: { gemini: boolean; hunter: boolean; gmail: boolean; calendar: boolean; mail: string; mail_address: string; crm: 'hubspot' | 'local' };
   schedule: string;
 }
 
@@ -253,5 +253,5 @@ export interface LiveData {
   meetings: LiveMeeting[];
   recipient: string;
   operator: string;
-  providers: { mail: string; mail_address: string; calendar: boolean };
+  providers: { mail: string; mail_address: string; calendar: boolean; crm: 'hubspot' | 'local' };
 }

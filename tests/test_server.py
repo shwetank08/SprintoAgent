@@ -8,6 +8,9 @@ import time
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import support  # noqa: E402
 from unittest.mock import patch
 
 import discovery
@@ -27,6 +30,7 @@ class ServerTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.path = patch.object(discovery, "DB_PATH", Path(self.temp.name) / "test.sqlite3")
         self.path.start()
+        support.isolate_database(self)
         discovery.init_db()
         store.init()
         server._agent.clear()
@@ -75,6 +79,52 @@ class ServerTests(unittest.TestCase):
             server.poll_mail(Stop(), every=1)
         self.assertEqual(polled, [1])
 
+    def test_the_live_view_checks_the_inbox_at_most_once_per_interval(self):
+        # On Vercel nothing runs between requests, so the dashboard's 2-second refresh drives the inbox check.
+        polled = []
+        fake_agent = type("A", (), {"poll": lambda self: polled.append(1)})()
+        with patch.object(server.adapters, "mail_connected", return_value=True), \
+             patch.object(server, "agent", return_value=fake_agent):
+            for _ in range(3):
+                self.assertEqual(self.request("GET", "/api/live")[0], 200)
+        self.assertEqual(polled, [1])
+
+    def test_vercel_entry_point_serves_the_api_and_prepares_the_tables(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("vercel_entry", discovery.ROOT / "api" / "index.py")
+        entry = importlib.util.module_from_spec(spec)
+        with patch.object(store, "init", wraps=store.init) as init:
+            spec.loader.exec_module(entry)
+        self.assertTrue(issubclass(entry.handler, server.Handler))
+        init.assert_called_once()
+
+    def import_lead(self, crm):
+        with discovery.connect() as db:
+            run_id = db.execute("INSERT INTO runs (started, mode, trigger, status) VALUES (?,?,?,?)",
+                                (discovery.now(), "list", "manual", "completed")).lastrowid
+            lead = {"name": "Acme", "domain": "acme.com", "stage": "B", "status": "qualified",
+                    "points": [25, 20, 10, 15, 5, 5], "contact": "Jane Doe", "role": "CTO", "email": "jane@acme.com"}
+            lead_id = db.execute("INSERT INTO leads (run_id, domain, payload) VALUES (?,?,?)",
+                                 (run_id, "acme.com", json.dumps(lead))).lastrowid
+        with patch.object(server.adapters, "crm", return_value=crm):
+            status, body = self.request("POST", "/api/workspace/import", json.dumps({"lead_ids": [lead_id]}))
+        return status, json.loads(body)
+
+    def test_imported_leads_are_sent_to_the_crm(self):
+        synced = []
+        crm = type("C", (), {"name": "hubspot", "sync_leads": lambda self, leads: synced.extend(leads) or len(leads)})()
+        status, body = self.import_lead(crm)
+        self.assertEqual((status, body["added"], [lead["name"] for lead in synced]), (200, 1, ["Acme"]))
+        self.assertEqual(body["crm_warning"], "")
+
+    def test_a_crm_failure_does_not_stop_the_import(self):
+        def refuse(self, leads):
+            raise server.adapters.PermanentError("HubSpot refused the access token (HTTP 401).")
+        crm = type("C", (), {"name": "hubspot", "sync_leads": refuse})()
+        status, body = self.import_lead(crm)
+        self.assertEqual((status, body["added"]), (200, 1))
+        self.assertIn("HubSpot refused the access token", body["crm_warning"])
+
     def test_static_files_are_gzipped_and_revalidated(self):
         conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
         try:
@@ -115,6 +165,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(sum(s["max"] for s in settings["signals"]), 100)
         self.assertFalse(settings["providers"]["gmail"])                 # not built: never claimed
         self.assertIn("mail", settings["providers"])                     # the connected mailbox's name, or ""
+        self.assertEqual(settings["providers"]["crm"], "local")          # "hubspot" once its token is set
         status, body = self.request("GET", "/api/live")
         live = json.loads(body)
         self.assertEqual(status, 200)

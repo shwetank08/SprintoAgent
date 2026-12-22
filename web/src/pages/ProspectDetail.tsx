@@ -60,8 +60,8 @@ export function ProspectDetail() {
               disabled={imported}
               onClick={async () => {
                 try {
-                  await importLeads([lead]);
-                  toast(`Imported ${lead.name} into the workspace.`);
+                  const { crmWarning } = await importLeads([lead]);
+                  toast(crmWarning || `Imported ${lead.name} into the workspace.`);
                   if (lead.status === 'qualified') navigate('/review');
                 } catch (e) {
                   toast(e instanceof Error ? e.message : 'The import failed.');

@@ -19,7 +19,8 @@ interface WorkspaceApi {
   ready: boolean;
   error: string;
   reload: () => Promise<void>;
-  importLeads: (leads: Lead[]) => Promise<number>;
+  /** How many were added, and why the CRM wasn't updated ("" when it was, or none is connected). */
+  importLeads: (leads: Lead[]) => Promise<{ added: number; crmWarning: string }>;
   decideDraft: (id: number, kind: Decision, text: string, reason: string) => Promise<DecisionResult>;
   isImported: (lead: Pick<Lead, 'name' | 'domain'>) => boolean;
 }
@@ -66,10 +67,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const importLeads = useCallback(async (leads: Lead[]) => {
     const fresh = leads.filter((l) => typeof l.id === 'number');
-    if (!fresh.length) return 0;
-    const result = await postJson<{ added: number; workspace: Workspace }>('/api/workspace/import', { lead_ids: fresh.map((l) => l.id) });
+    if (!fresh.length) return { added: 0, crmWarning: '' };
+    const result = await postJson<{ added: number; workspace: Workspace; crm_warning?: string }>('/api/workspace/import', {
+      lead_ids: fresh.map((l) => l.id),
+    });
     setWs(result.workspace);
-    return result.added;
+    return { added: result.added, crmWarning: result.crm_warning ?? '' };
   }, []);
 
   const decideDraft = useCallback(async (id: number, kind: Decision, text: string, reason: string): Promise<DecisionResult> => {

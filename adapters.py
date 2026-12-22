@@ -107,6 +107,9 @@ class LocalCalendar:
 class LocalCRM:
     name = "local"
 
+    def sync_leads(self, leads):
+        return 0    # no CRM connected: the workspace itself is the lead list
+
     def record(self, thread_id, event, detail):
         """The crm_log table is the CRM record until a real CRM is connected."""
         return True
@@ -410,11 +413,23 @@ def mailbox():
     return EmailMailbox(*settings, smtp_port=port)
 
 
+def hubspot_token():
+    return os.environ.get("HUBSPOT_ACCESS_TOKEN", "").strip()
+
+
 def calendar():
-    return GoogleCalendar() if google_ready() else LocalCalendar()
+    if google_ready():
+        return GoogleCalendar()
+    if hubspot_token():
+        import hubspot
+        return hubspot.HubSpotCalendar(hubspot.HubSpotAPI(hubspot_token()))
+    return LocalCalendar()
 
 
 def crm():
+    if hubspot_token():
+        import hubspot
+        return hubspot.HubSpotCRM(hubspot.HubSpotAPI(hubspot_token()))
     return LocalCRM()
 
 
@@ -424,7 +439,8 @@ def status():
     email_state = {"connected": bool(settings), "address": settings[0].lower() if settings else "",
                    "provider": provider_of(settings[2]) if settings else ""}
     mail = "Gmail" if connected else {"zoho": "Zoho Mail", "gmail": "Gmail", "email": "Email"}.get(email_state["provider"], "")
-    return {"gmail": connected, "calendar": connected, "client_file": CLIENT_FILE.exists(), "crm": "local",
+    return {"gmail": connected, "calendar": connected, "client_file": CLIENT_FILE.exists(),
+            "crm": "hubspot" if hubspot_token() else "local",
             "email": email_state, "mail": mail, "mail_address": email_state["address"] if mail and not connected else ""}
 
 

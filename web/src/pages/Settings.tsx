@@ -185,11 +185,20 @@ function Integrations({ s }: { s: SettingsData }) {
       true,
     ],
     [
+      s.providers.crm === 'hubspot' ? 'HubSpot CRM' : 'CRM',
+      true,
+      s.providers.crm === 'hubspot'
+        ? 'Imported leads, sent emails, replies, lead status and booked meetings are recorded in HubSpot'
+        : 'Our database: leads, contacts, every email and reply, CRM events and booked meetings',
+    ],
+    [
       'Calendar',
-      Boolean(s.providers.calendar || mail),
+      Boolean(s.providers.calendar || mail || s.providers.crm === 'hubspot'),
       s.providers.calendar
         ? 'Google Calendar: free/busy and bookings use your calendar'
-        : mail
+        : s.providers.crm === 'hubspot'
+          ? 'HubSpot meetings: busy times come from HubSpot, bookings become HubSpot meetings; invites go by email'
+          : mail
           ? 'Booked calls are emailed as calendar invites (.ics); busy times are the meetings booked here'
           : 'Not connected: only meetings booked here count as busy',
       true,

@@ -112,7 +112,7 @@ After you approve a draft, the reply agent ([reply_agent.py](reply_agent.py), bu
 - **Safety:** an email is never sent twice for the same step, a time is only booked if it was offered and is still free, and anything the agent cannot handle safely is handed to you on the Replies page.
 - **Memory:** LangGraph saves each conversation's state in the same SQLite file, so a thread can wait days for a reply and resume.
 
-Without a mailbox connected, approved emails go to the local **test outbox**, you paste replies in on the Replies page, and the calendar only knows meetings booked here. The CRM is the `crm_log` table until a CRM is chosen (the case does not name one).
+Without a mailbox connected, approved emails go to the local **test outbox**, you paste replies in on the Replies page, and the calendar only knows meetings booked here. The CRM is the database itself (Supabase when deployed): companies, contacts, messages, meetings and every CRM event in the `crm_log` table. HubSpot support is built in but optional (below).
 
 ### Connect email (Zoho or any provider)
 
@@ -136,6 +136,16 @@ The inbox is opened read-only, so the agent never marks mail as read. Replies ar
 
 The agent asks only for: sending email, reading mail (to find replies in the threads it started), creating events and reading free/busy times. While the Google app is in **Testing** status, Google expires the sign-in after 7 days: run `python adapters.py connect` again when that happens. `python adapters.py` shows the current status and `python adapters.py disconnect` goes back to the test outbox.
 
+### Connect HubSpot CRM
+
+With `HUBSPOT_ACCESS_TOKEN` set, HubSpot is the CRM and the meeting calendar:
+
+- **Leads:** importing qualified companies creates (or reuses, by domain) the HubSpot company, and creates or updates the contact by email with lead status *New*.
+- **Activity:** each sent email and each reply is logged on the contact as an email, other events as notes, and the lead status moves with the conversation (*Attempted to contact*, *Connected*, *Open deal*, *Unqualified*).
+- **Meetings:** busy times are the HubSpot meetings already scheduled. Booking a call opens a deal at the *Appointment scheduled* stage and records the meeting linked to the contact, company and deal. The invite still goes out by email.
+
+Setup: in HubSpot, **Settings → Integrations → Private Apps → Create a private app** named `Sprinto Agent`. Under **Scopes** add `crm.objects.contacts.read`, `crm.objects.contacts.write`, `crm.objects.companies.read`, `crm.objects.companies.write`, `crm.objects.deals.read` and `crm.objects.deals.write`. Create it, copy the access token into `.env` as `HUBSPOT_ACCESS_TOKEN` and restart the server. If HubSpot refuses a write, the import still succeeds and the page says what HubSpot said.
+
 ## Design
 
 Dark, quiet and data-dense: Inter for text, JetBrains Mono with aligned digits for scores, counts and timestamps, a single indigo accent and tinted status pills. Interaction feedback is limited to 150 ms color transitions; there are no cursor-following effects. Fonts are bundled, so the app makes no outside requests.
@@ -153,3 +163,20 @@ Python tests cover run storage, scheduled-run deduplication, role selection, evi
 
 - [Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output)
 - [Hunter API reference](https://hunter.io/api-documentation/v2)
+
+## Deploy to Vercel (with Supabase)
+
+Vercel serves the React dashboard as static files and runs the Python API as one function (`api/index.py`). Its functions keep no files and nothing runs between requests, so:
+
+- **Database:** set `DATABASE_URL` to a Postgres database. On Supabase: **Connect → Session pooler**, with your database password in place of `[YOUR-PASSWORD]`. Without it the app uses `data/growth.sqlite3` as before.
+- **Replies:** the Live page refreshes every 2 seconds, and each refresh checks the inbox if 10 seconds have passed. A lease in the database makes sure only one copy checks at a time. Keep the Live page open while replies are expected.
+- **Discovery runs** finish inside the request (Vercel allows 5 minutes) instead of in the background.
+
+Steps:
+
+1. Add `DATABASE_URL` to `.env`, then copy your laptop's data across once: `python migrate.py`.
+2. `npx vercel login`, then `npx vercel link` in this folder.
+3. Add every setting from `.env` to the Vercel project (Settings → Environment Variables), including `DATABASE_URL` and `HUBSPOT_ACCESS_TOKEN`.
+4. `npx vercel --prod`.
+
+To run the tests against Postgres too, set `TEST_DATABASE_URL` to a database they may write to; each test uses its own schema and drops it afterwards.

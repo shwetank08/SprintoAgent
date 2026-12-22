@@ -1,9 +1,14 @@
 import io
 import os
 import tempfile
+import threading
 import time
+from datetime import datetime, timedelta
 import unittest
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import support  # noqa: E402
 from unittest.mock import patch
 
 import discovery as d
@@ -25,6 +30,7 @@ class DiscoveryTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.path = patch.object(d, "DB_PATH", Path(self.temp.name) / "test.sqlite3")
         self.path.start()
+        support.isolate_database(self)
         d.init_db()
 
     def tearDown(self):
@@ -63,6 +69,23 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(d.snapshot()["runs"], [])
         with d.connect() as db:
             self.assertIsNone(db.execute("SELECT 1 FROM leads").fetchone())
+
+    def test_on_vercel_a_run_finishes_inside_the_request(self):
+        ran_in = []
+        with patch.dict(os.environ, {"VERCEL": "1", "GEMINI_API_KEY": "k"}), \
+             patch.object(d, "execute_run", lambda run_id, domains=None: ran_in.append(threading.get_ident())):
+            d.start_run("list", domains=["acme.com"])
+        self.assertEqual(ran_in, [threading.get_ident()])
+
+    def test_a_run_stuck_for_ten_minutes_no_longer_blocks_new_runs(self):
+        old = (datetime.now().astimezone() - timedelta(minutes=11)).isoformat(timespec="seconds")
+        with d.connect() as db:
+            stuck = db.execute("INSERT INTO runs(started,mode,trigger,status) VALUES(?,?,?,'running')",
+                               (old, "list", "manual")).lastrowid
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "k"}), patch.object(d, "execute_run", lambda *a, **k: None):
+            d.start_run("list", domains=["acme.com"])
+        with d.connect() as db:
+            self.assertEqual(db.execute("SELECT status FROM runs WHERE id=?", (stuck,)).fetchone()[0], "interrupted")
 
     def test_scheduled_day_deduplication(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \

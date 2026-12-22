@@ -4,6 +4,9 @@ import unittest
 import urllib.error
 from datetime import datetime, timedelta
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import support  # noqa: E402
 from unittest.mock import patch
 
 import adapters
@@ -75,6 +78,7 @@ class AgentTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.path = patch.object(discovery, "DB_PATH", Path(self.temp.name) / "test.sqlite3")
         self.path.start()
+        support.isolate_database(self)
         discovery.init_db()
         store.init()
         lead = {"name": "Acme", "domain": "acme.com", "stage": "B", "segment": "SaaS", "size": 80, "status": "qualified",
@@ -145,7 +149,7 @@ class AgentTests(unittest.TestCase):
             self.assertGreaterEqual(t.hour, 10)
             self.assertLessEqual(t + timedelta(minutes=30), t.replace(hour=18, minute=0))
         self.assertIn("1. ", self.mail.sent[-1]["body"])
-        self.assertEqual(self.crm.records, ["proposed 3 times (round 1)"])
+        self.assertEqual(self.crm.records, ["email sent", "proposed 3 times (round 1)"])
         self.assertEqual(len(self.rows("SELECT * FROM proposals WHERE thread_id=?", tid)), 3)
 
     def test_counter_proposal_loops_back_for_new_times(self):
@@ -317,7 +321,7 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "waiting")
         state = agent.receive_reply(tid, "Other times please")
         self.assertTrue(state["crm_logged"])
-        self.assertEqual([r["status"] for r in self.rows("SELECT status FROM crm_log ORDER BY id")], ["logged", "logged"])
+        self.assertEqual([r["status"] for r in self.rows("SELECT status FROM crm_log ORDER BY id")], ["logged", "logged", "logged"])   # email sent, then both replies
 
     def test_proposals_are_never_sent_twice_for_the_same_round(self):
         agent = self.agent({"intent": "interested"})
@@ -333,7 +337,7 @@ class AgentTests(unittest.TestCase):
         tid = self.start(agent)
         agent.receive_reply(tid, "No thanks")
         self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "closed")
-        self.assertEqual(self.crm.records, ["not interested"])
+        self.assertEqual(self.crm.records, ["email sent", "not interested"])
 
     def test_unclear_reply_and_model_failure_escalate(self):
         agent = self.agent({"intent": "unclear"})
@@ -504,6 +508,7 @@ class StoreTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.path = patch.object(discovery, "DB_PATH", Path(self.temp.name) / "test.sqlite3")
         self.path.start()
+        support.isolate_database(self)
         discovery.init_db()
         store.init()
 
@@ -511,6 +516,13 @@ class StoreTests(unittest.TestCase):
         self.path.stop()
         self.temp.cleanup()
 
+
+    def test_a_lease_is_given_to_one_caller_until_it_runs_out(self):
+        with patch.object(store.time, "time", return_value=1000.0):
+            self.assertTrue(store.claim("mail-check", 10))
+            self.assertFalse(store.claim("mail-check", 10))     # another instance asking at the same moment
+        with patch.object(store.time, "time", return_value=1010.5):
+            self.assertTrue(store.claim("mail-check", 10))
     def test_review_rules_match_the_dashboard(self):
         self.assertEqual(store.change_percent("abc", "abc"), 0)
         self.assertEqual(store.change_percent("kitten", "sitting"), 43)

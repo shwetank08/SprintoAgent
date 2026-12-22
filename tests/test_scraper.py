@@ -4,6 +4,9 @@ import unittest
 import urllib.error
 from contextlib import contextmanager
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import support  # noqa: E402
 from unittest.mock import patch
 
 import httpx
@@ -79,6 +82,7 @@ class ScraperTests(unittest.TestCase):
         self.patches = [patch.object(s, "CACHE_PATH", Path(self.temp.name) / "cache.sqlite3")]
         for p in self.patches:
             p.start()
+        support.isolate_database(self)
 
     def tearDown(self):
         for p in self.patches:
