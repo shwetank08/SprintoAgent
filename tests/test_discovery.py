@@ -13,9 +13,18 @@ from unittest.mock import patch
 
 import discovery as d
 
-NO_RESEARCH = {"docs": [], "log": [], "certified": None, "open_roles": None, "security_roles": None}
+NO_RESEARCH = {"docs": [], "log": [], "certified": None, "open_roles": None, "security_roles": None,
+               "security_titles": []}
 HOMEPAGE_ONLY = {**NO_RESEARCH, "docs": [{"label": "Homepage (direct)", "url": "https://example.com/",
                                           "text": "Example builds an enterprise SaaS platform."}]}
+
+
+def fact(quote, index=0):
+    """A fact the model reports: true, with the quote that proves it."""
+    return {"value": True, "source_index": index, "quote": quote}
+
+
+NO_FACT = {"value": False, "source_index": 0, "quote": ""}
 
 
 class DiscoveryTests(unittest.TestCase):
@@ -60,6 +69,63 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(snap["runs"][0]["status"], "completed")
         self.assertEqual(snap["runs"][0]["mode"], "live")
         self.assertEqual([l["name"] for l in snap["leads"]], ["Acme"])
+
+    def test_each_fact_and_each_point_is_a_row_of_its_own(self):
+        facts = {"saas": {"value": True, "quote": "Acme is cloud software", "url": "https://acme.com/", "by": "model"},
+                 "months_since_funding": {"value": 6, "quote": "Acme raises $20M", "url": "https://n.example/", "by": "code"},
+                 "open_roles": {"value": None, "quote": "", "url": "", "by": "code"}}
+        evidence = [{"signal": "Cloud-native stack", "points": 10, "max": 10, "fact": "saas", "by": "model",
+                     "rule": "Software delivered over the internet", "quote": "Acme is cloud software",
+                     "url": "https://acme.com/"}]
+        lead = {"name": "Acme", "domain": "acme.com", "stage": "B", "points": [0, 0, 0, 0, 0, 10], "score": 10,
+                "status": "dropped", "facts": facts, "signal_evidence": evidence}
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             patch.object(d, "live_pipeline", return_value=[lead]):
+            self.wait(d.start_run())
+        with d.connect() as db:
+            rows = [tuple(r) for r in db.execute("SELECT fact, value, read_by, quote FROM lead_facts ORDER BY fact")]
+            scores = [tuple(r) for r in db.execute("SELECT signal, points, max_points, fact, read_by, rule FROM signal_scores")]
+        self.assertEqual(rows, [("months_since_funding", "6", "code", "Acme raises $20M"),
+                                ("open_roles", None, "code", ""),
+                                ("saas", "true", "model", "Acme is cloud software")])
+        self.assertEqual(scores, [("Cloud-native stack", 10, 10, "saas", "model", "Software delivered over the internet")])
+
+    def stored_lead(self, **fields):
+        lead = {"name": "Acme", "domain": "acme.com", "stage": "A", "size": 120, "points": [15, 0, 15, 7, 10, 10],
+                "score": 57, "status": "fit_review", "evidence": "Finance SaaS.", **fields}
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), patch.object(d, "live_pipeline", return_value=[lead]):
+            self.wait(d.start_run())
+        return d.all_leads()[0]["id"]
+
+    def test_growth_lead_approves_a_fit_review_company_and_the_contact_is_looked_up(self):
+        lead_id = self.stored_lead()
+        contact = {"contact": "Priya Shah", "role": "CTO", "email": "priya@acme.com"}
+        with patch.object(d, "find_contact", return_value=contact) as find_contact:
+            lead = d.approve_fit(lead_id)
+        find_contact.assert_called_once_with("acme.com", 120)
+        self.assertEqual((lead["status"], lead["contact"], lead["approved_by"]), ("qualified", "Priya Shah", "Growth Lead"))
+        self.assertEqual(lead["score"], 57)                          # the score is not changed, the decision is
+        self.assertEqual(d.all_leads()[0]["status"], "qualified")    # saved
+
+    def test_an_approved_company_with_no_contact_needs_one(self):
+        lead_id = self.stored_lead()
+        with patch.object(d, "find_contact", return_value={}):
+            self.assertEqual(d.approve_fit(lead_id)["status"], "needs_contact")
+
+    def test_a_failed_contact_lookup_leaves_the_company_in_review(self):
+        lead_id = self.stored_lead()
+        with patch.object(d, "find_contact", side_effect=OSError("timed out")), self.assertRaises(ValueError) as error:
+            d.approve_fit(lead_id)
+        self.assertIn("Hunter", str(error.exception))
+        self.assertEqual(d.all_leads()[0]["status"], "fit_review")
+
+    def test_only_fit_review_companies_can_be_approved(self):
+        lead_id = self.stored_lead(status="dropped")
+        with patch.object(d, "find_contact") as find_contact, self.assertRaises(ValueError):
+            d.approve_fit(lead_id)
+        find_contact.assert_not_called()
+        with self.assertRaises(ValueError):
+            d.approve_fit(99999)
 
     def test_old_demo_runs_are_removed(self):
         with d.connect() as db:
@@ -108,13 +174,14 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_live_pipeline_with_mock_providers(self):
         docs = [{"label": "Test", "url": "https://example.com/news",
-                 "text": "Acme raised a Series B round for its enterprise SaaS platform."}]
+                 "text": f"Published {d.datetime.now().date().isoformat()}. "
+                         "Acme raised a Series B round for its enterprise SaaS platform."}]
         candidate = {"companies": [{"name": "Acme", "stage": "B", "source_index": 0,
                                      "quote": "Acme raised a Series B round"}]}
-        score = {"b2b": True, "saas": True, "size": 100, "summary": "Enterprise SaaS platform.",
-                 "certified": {"status": "no_claim", "source_index": 0, "quote": ""},
-                 "signals": [{"signal": name, "points": maximum, "source_index": 0, "reason": "test",
-                              "quote": "enterprise SaaS platform"} for name, maximum in d.SIGNALS]}
+        quote = "Acme raised a Series B round for its enterprise SaaS platform"
+        score = {"b2b": fact(quote), "saas": fact(quote), "enterprise_customers": fact(quote),
+                 "personal_data": NO_FACT, "audit_in_progress": NO_FACT, "size": 100,
+                 "summary": "Enterprise SaaS platform.", "certified": {"status": "no_claim", "source_index": 0, "quote": ""}}
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
              patch.object(d, "read_feed", return_value=docs), \
              patch.object(d, "gemini", side_effect=[candidate, score]), \
@@ -124,9 +191,10 @@ class DiscoveryTests(unittest.TestCase):
              patch.object(d, "find_contact", return_value={"contact": "Alex Lee", "role": "CTO", "email": "alex@example.com"}):
             leads = d.live_pipeline([])
         self.assertEqual(len(leads), 1)
-        self.assertEqual(leads[0]["score"], 92)          # homepage read, no trust page: certification gap 7
-        self.assertEqual(leads[0]["status"], "qualified")
-        self.assertEqual(len(leads[0]["signal_evidence"]), 6)
+        # Enterprise customers 15, funded today 10, homepage read without a trust page 7, SaaS 10.
+        self.assertEqual(leads[0]["points"], [15, 0, 10, 7, 0, 10])
+        self.assertEqual((leads[0]["score"], leads[0]["status"]), (42, "fit_review"))
+        self.assertEqual({e["by"] for e in leads[0]["signal_evidence"]}, {"code", "model"})
 
     def test_gemini_defaults_to_flash_lite_and_retries_once_on_rate_limit(self):
         import json
@@ -305,13 +373,16 @@ class DiscoveryTests(unittest.TestCase):
             d.parse_domains(" ".join(f"site{i}.com" for i in range(d.LIST_LIMIT + 1)))
         self.assertEqual(d.brand("acme-labs.io"), "Acme Labs")
 
-    def list_score(self, stage, quote, points=(25, 25, 15, 0, 10, 10)):
+    def list_score(self, stage, quote):
         page = {"label": "Homepage (direct)", "url": "https://acme.com/",
-                "text": "Acme helps enterprise finance teams pass customer security reviews. Acme raised a $20M Series B led by Example Ventures."}
-        research = {**NO_RESEARCH, "docs": [page]}
-        signals = [{"signal": name, "points": p, "source_index": 0, "quote": "Acme helps enterprise finance teams",
-                    "reason": "test"} for (name, _), p in zip(d.SIGNALS, points)]
-        score = {"b2b": True, "saas": True, "size": 120, "summary": "Finance SaaS.", "signals": signals,
+                "text": "Acme helps enterprise finance teams at banks pass customer security reviews. "
+                        "Acme raised a $20M Series B led by Example Ventures."}
+        careers = {"label": "Careers page (direct)", "url": "https://acme.com/careers",
+                   "text": "Open roles: GRC Analyst; Backend Engineer."}
+        research = {**NO_RESEARCH, "docs": [page, careers]}
+        claim = "Acme helps enterprise finance teams"
+        score = {"b2b": fact(claim), "saas": fact(claim), "enterprise_customers": fact(claim),
+                 "personal_data": NO_FACT, "audit_in_progress": NO_FACT, "size": 120, "summary": "Finance SaaS.",
                  "certified": {"status": "no_claim", "source_index": 0, "quote": ""},
                  "company_name": "Acme Finance", "funding": {"stage": stage, "source_index": 0, "quote": quote}}
         return research, score
@@ -328,6 +399,8 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_listed_company_with_confirmed_stage_qualifies(self):
         research, score = self.list_score("B", "Acme raised a $20M Series B")
+        research["docs"].append({"label": "Trust and security page (direct)", "url": "https://acme.com/trust",
+                                 "text": "We encrypt data at rest and in transit."})      # gap 15: score 75
         lead, gemini, find_contact = self.run_list(research, score, {"contact": "Priya Shah", "role": "CISO", "email": "p@acme.com"})
         self.assertEqual(lead["status"], "qualified")
         self.assertEqual((lead["name"], lead["stage"], lead["domain"]), ("Acme Finance", "B", "acme.com"))
@@ -367,25 +440,28 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(pipeline.call_args[0][0], ["acme.com"])
         self.assertEqual(snap["runs"][0]["mode"], "list")
 
-    def test_points_snap_down_to_rubric_tiers(self):
-        self.assertEqual([d.snap(v, [0, 10, 25]) for v in (25, 24, 10, 9, 0, -3)], [25, 10, 10, 0, 0, 0])
-        research, score = self.list_score("B", "Acme raised a $20M Series B", points=(24, 25, 14, 15, 9, 10))
-        lead, _, _ = self.run_list(research, score)
-        # 24->10, 25, 14->7, gap computed (homepage only: 7), 9->5, 10
-        self.assertEqual(lead["points"], [10, 25, 7, 7, 5, 10])
-
-    def test_signals_are_matched_by_name_not_position(self):
-        # Review finding: 5 items without the gap entry shifted Cloud-native's 10 onto Security buyers.
+    def test_points_come_from_the_rules_table_not_the_model(self):
         research, score = self.list_score("B", "Acme raised a $20M Series B")
-        quote = "Acme helps enterprise finance teams"
-        score["signals"] = [
-            {"signal": "Cloud-native stack", "points": 10, "source_index": 0, "quote": quote, "reason": "r"},
-            {"signal": "Enterprise buyer pressure", "points": 25, "source_index": 0, "quote": quote, "reason": "r"},
-            {"signal": "Not a real signal", "points": 25, "source_index": 0, "quote": quote, "reason": "r"},
-        ]
+        score["signals"] = [{"signal": "Growth momentum", "points": 15, "source_index": 0, "quote": "x" * 20}]
         lead, _, _ = self.run_list(research, score)
-        # Enterprise 25, compliance 0, growth 0, gap 7 (homepage only), security 0, cloud 10
-        self.assertEqual(lead["points"], [25, 0, 0, 7, 0, 10])
+        # Enterprise: customers (model) 15 + security reviews (code) 10. Compliance: GRC Analyst role (code) 15.
+        # Growth: no dated funding article, so 0 whatever the model says. Gap: no trust page 7.
+        # Security buyers: banks (code) 10. Cloud: SaaS (model) 10.
+        self.assertEqual(lead["points"], [25, 15, 0, 7, 10, 10])
+        self.assertEqual((lead["score"], lead["status"]), (67, "fit_review"))
+        rows = {(e["fact"], e["by"]) for e in lead["signal_evidence"]}
+        self.assertIn(("enterprise_controls", "code"), rows)
+        self.assertIn(("enterprise_customers", "model"), rows)
+        for row in lead["signal_evidence"]:
+            self.assertTrue(row["rule"])
+        self.assertEqual(lead["facts"]["compliance_hiring"]["quote"], "Open roles: GRC Analyst;")
+
+    def test_a_model_fact_without_a_real_quote_earns_nothing(self):
+        research, score = self.list_score("B", "Acme raised a $20M Series B")
+        score["enterprise_customers"] = fact("Acme serves the Fortune 500")      # not on any page
+        lead, _, _ = self.run_list(research, score)
+        self.assertEqual(lead["points"][0], 10)                                  # only the code-read controls
+        self.assertFalse(lead["facts"]["enterprise_customers"]["value"])
 
     def test_feed_items_carry_their_date(self):
         rss = b"""<rss><channel>
@@ -444,7 +520,7 @@ class DiscoveryTests(unittest.TestCase):
                                  "text": "We encrypt data at rest and in transit."})
         lead, _, _ = self.run_list(research, score)
         gap = [e for e in lead["signal_evidence"] if e["signal"] == "Certification gap"][0]
-        self.assertEqual((lead["points"][d.GAP], gap["url"]), (15, "https://acme.com/security"))
+        self.assertEqual((lead["points"][3], gap["url"]), (15, "https://acme.com/security"))   # 3: Certification gap
 
     def test_unreadable_site_goes_to_fit_review_not_dropped(self):
         # tldraw in run #6: empty homepage, robots.txt blocks the rest; scored 32 from news alone.
@@ -452,7 +528,7 @@ class DiscoveryTests(unittest.TestCase):
                {"url": "https://acme.com/trust", "method": "robots", "cached": False, "words": 0}]
         news = [{"label": "Funding news", "url": "https://news.example/1",
                  "text": "Acme helps enterprise finance teams. Acme raised a $20M Series B led by Example Ventures."}]
-        _, score = self.list_score("B", "Acme raised a $20M Series B", points=(10, 0, 7, 0, 5, 10))
+        _, score = self.list_score("B", "Acme raised a $20M Series B")
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
              patch.object(d.scraper, "research_company", return_value={**NO_RESEARCH, "log": log}), \
              patch.object(d, "funding_news", return_value=news), \

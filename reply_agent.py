@@ -4,9 +4,12 @@ After the Growth Lead approves an email, this agent handles the conversation: it
 calendar, proposes times, books the meeting and keeps the CRM current. One LangGraph run per incoming reply;
 the state is saved (checkpointed) in the database between replies, so a thread can wait for days and resume.
 """
+import hashlib
 import json
+import re
 import threading
 import time
+import unicodedata
 import urllib.error
 from datetime import datetime, timedelta, timezone
 from typing import TypedDict
@@ -95,6 +98,14 @@ def fits_rules(start):
     end = start + MEETING
     return (start.weekday() < 5 and start.hour >= DAY_START and
             (end.hour, end.minute) <= (DAY_END, 0) and end.date() == start.date())
+
+
+def meeting_link(booking_key, company):
+    """A video call for the booking: a free Jitsi room, no account needed. The same booking always
+    gets the same room, and the hash keeps rooms of different bookings apart (and hard to guess)."""
+    plain = unicodedata.normalize("NFKD", company or "").encode("ascii", "ignore").decode()
+    name = "".join(word.capitalize() for word in re.findall(r"[A-Za-z0-9]+", plain))[:30] or "Call"
+    return f"https://meet.jit.si/Sprinto-{name}-{hashlib.sha256(booking_key.encode()).hexdigest()[:8]}"
 
 
 def is_free(start, busy):
@@ -308,6 +319,7 @@ class ReplyAgent:
         start = datetime.fromisoformat(state["chosen_slot"])
         end = start + MEETING
         key = f"thread{tid}:book:{start.isoformat()}"
+        link = meeting_link(key, state.get("company", ""))
         with discovery.connect() as db:
             if db.execute("SELECT 1 FROM meetings WHERE booking_key=?", (key,)).fetchone():
                 return {"meeting_status": "booked", "last_event": f"booked {label(state['chosen_slot'])}"}
@@ -318,7 +330,7 @@ class ReplyAgent:
                 raise SlotTaken()
             return self.calendar.create_event(
                 start, end, f"Sprinto × {state.get('company', '')}", RECIPIENT,
-                "30-minute intro call booked by the Sprinto outbound agent.", key)
+                f"30-minute intro call booked by the Sprinto outbound agent. Join the video call: {link}", key)
 
         try:
             event_id = self.call_tool(tid, "book_meeting", book)
@@ -330,21 +342,21 @@ class ReplyAgent:
         except ToolFailed as failed:
             return {"escalation": f"The meeting could not be booked ({failed.error})."}
         with discovery.connect() as db:
-            db.execute("INSERT INTO meetings (thread_id, start, end, event_id, booking_key, created) VALUES (?,?,?,?,?,?)",
-                       (tid, start.isoformat(), end.isoformat(), event_id, key, store.now()))
+            db.execute("INSERT INTO meetings (thread_id, start, end, event_id, booking_key, meeting_link, created) "
+                       "VALUES (?,?,?,?,?,?,?)", (tid, start.isoformat(), end.isoformat(), event_id, key, link, store.now()))
             db.execute("UPDATE proposals SET status='accepted' WHERE thread_id=? AND start=?", (tid, start.isoformat()))
         if not getattr(self.calendar, "sends_invites", False):
-            self._confirm(state, start, end, key)
+            self._confirm(state, start, end, key, link)
         return {"meeting_status": "booked", "last_event": f"booked {label(state['chosen_slot'])}"}
 
-    def _confirm(self, state, start, end, key):
+    def _confirm(self, state, start, end, key, link):
         """Email the confirmation with a calendar invite. The meeting stays booked if this email fails."""
         tid = state["thread_id"]
         first = (state.get("contact_name") or "").split(" ")[0] or "there"
         body = (f"Hi {first},\n\nConfirmed: {label(start.isoformat())} for 30 minutes. "
-                "The calendar invite is attached.\n\nLooking forward to it.")
+                f"The calendar invite is attached.\n\nJoin the video call: {link}\n\nLooking forward to it.")
         invite = adapters.calendar_invite(start, end, f"Sprinto × {state.get('company', '')}",
-                                          getattr(self.mailbox, "address", "") or "agent@sprinto-agent", RECIPIENT, key)
+                                          getattr(self.mailbox, "address", "") or "agent@sprinto-agent", RECIPIENT, key, link)
         try:
             self.call_tool(tid, "confirm_meeting", lambda: self._send(
                 tid, f"{key}:confirm", f"Re: Compliance at {state.get('company', '')}", body, invite))
@@ -574,6 +586,7 @@ def live_summary():
     # newest first. Entries are built in the order things happened, which breaks ties within one second.
     log = [entry for _, _, entry in sorted(((e["at"], n, e) for n, e in enumerate(log)), key=lambda x: x[:2], reverse=True)]
     meetings = [{"company": t["company"], "contact": t["contact"] or "", "start": m["start"],
+                 "link": m.get("meeting_link") or "",
                  "invite": "sent" if any((x["sent_key"] or "").endswith(":confirm") for x in t["messages"]) else "calendar"}
                 for t in threads for m in t["meetings"]]
     return {"counters": {"emails_sent": sent, "replies": replies, "meetings": len(meetings),

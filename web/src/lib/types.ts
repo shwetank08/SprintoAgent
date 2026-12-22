@@ -20,6 +20,11 @@ export interface SignalEvidence {
   points?: number;
   reason?: string;
   computed?: boolean;
+  /** Rules-table scoring: the fact behind the points, the rule applied and who read the fact. */
+  max?: number;
+  fact?: string;
+  rule?: string;
+  by?: 'code' | 'model';
 }
 
 export interface Source {
@@ -53,6 +58,8 @@ export interface Lead {
   role?: string;
   email?: string;
   contact_source?: string;
+  approved_by?: string;   // the Growth Lead approved a fit-review company
+  approved_at?: string;
   contact_confidence?: number | null;
   run_id?: number;
   run_started?: string;
@@ -79,7 +86,8 @@ export interface DiscoverySnapshot {
 
 export interface Settings {
   recipient?: string;   // every email and invite goes here (Demo Day rule)
-  signals: { name: string; max: number; computed: boolean; tiers: { points: number; rule: string }[] }[];
+  signals: { name: string; max: number; computed: boolean; tiers: { points: number; rule: string; fact?: string; by?: string }[] }[];
+  facts?: { name: string; by: string; meaning: string }[];
   thresholds: { qualified: number; review: number };
   stages: { allowed: string[]; dropped: string[]; unknown: string };
   ladder: string[];
@@ -242,6 +250,7 @@ export interface LiveMeeting {
   company: string;
   contact: string;
   start: string;
+  link?: string;   // the video call
   invite: 'sent' | 'calendar';
 }
 

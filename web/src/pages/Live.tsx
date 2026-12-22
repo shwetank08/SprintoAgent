@@ -618,7 +618,7 @@ function ActionLog({ data }: { data: LiveData }) {
 
 function Meetings({ data }: { data: LiveData }) {
   return (
-    <Card n={7} title="Meetings booked" hint="30-minute calls on weekdays between 10:00 and 18:00 IST, with the calendar invite sent.">
+    <Card n={7} title="Meetings booked" hint="30-minute calls on weekdays between 10:00 and 18:00 IST, with the calendar invite and a video link sent.">
       {data.meetings.length === 0 ? (
         <Empty>None yet. The agent books one when a prospect accepts a time.</Empty>
       ) : (
@@ -628,6 +628,7 @@ function Meetings({ data }: { data: LiveData }) {
               <th className="py-2 font-medium">Company</th>
               <th className="py-2 font-medium">Time (IST)</th>
               <th className="py-2 font-medium">Invite</th>
+              <th className="py-2 font-medium">Video call</th>
             </tr>
           </thead>
           <tbody>
@@ -638,7 +639,16 @@ function Meetings({ data }: { data: LiveData }) {
                   {m.contact && <span className="block text-[12px] text-faint">{m.contact}</span>}
                 </td>
                 <td className="num py-2.5 pr-2 text-ink">{slotIST(m.start)}</td>
-                <td className="py-2.5">{m.invite === 'sent' ? <Tag tone="green">Sent</Tag> : <Tag tone="blue">In calendar</Tag>}</td>
+                <td className="py-2.5 pr-2">{m.invite === 'sent' ? <Tag tone="green">Sent</Tag> : <Tag tone="blue">In calendar</Tag>}</td>
+                <td className="py-2.5">
+                  {m.link ? (
+                    <a href={m.link} target="_blank" rel="noreferrer" className="font-medium text-accent">
+                      Join
+                    </a>
+                  ) : (
+                    <span className="text-faint">—</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

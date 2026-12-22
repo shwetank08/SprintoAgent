@@ -188,6 +188,21 @@ class AgentTests(unittest.TestCase):
         self.assertIn("BEGIN:VCALENDAR", confirm["invite"])
         self.assertEqual(sum(1 for m in self.mail.sent if m["invite"]), 1)
 
+    def test_every_booking_gets_its_own_video_link(self):
+        agent = self.agent({"intent": "interested"}, {"intent": "accepted", "option": 1})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Sure")
+        agent.receive_reply(tid, "The first one")
+        link = self.rows("SELECT meeting_link FROM meetings")[0]["meeting_link"]
+        self.assertRegex(link, r"^https://meet\.jit\.si/Sprinto-Acme-[0-9a-f]{8}$")
+        confirm = self.mail.sent[-1]
+        self.assertIn("Join the video call: " + link, confirm["body"])
+        self.assertIn(f"LOCATION:{link}", confirm["invite"])
+        self.assertEqual(reply_agent.live_summary()["meetings"][0]["link"], link)
+        self.assertEqual(reply_agent.meeting_link("thread1:book:x", "Acme"), reply_agent.meeting_link("thread1:book:x", "Acme"))
+        self.assertNotEqual(reply_agent.meeting_link("thread1:book:x", "Acme"), reply_agent.meeting_link("thread2:book:x", "Acme"))
+        self.assertTrue(reply_agent.meeting_link("k", "Ünïcode & Co!").startswith("https://meet.jit.si/Sprinto-UnicodeCo-"))
+
     def test_a_calendar_that_sends_its_own_invites_gets_no_extra_email(self):
         self.cal.sends_invites = True
         agent = self.agent({"intent": "interested"}, {"intent": "accepted", "option": 1})

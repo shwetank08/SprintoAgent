@@ -202,7 +202,8 @@ def job_board(links):
             if security:
                 text += " Security, compliance or risk roles: " + "; ".join(security[:15]) + "."
             page = {"url": public.format(token), "text": text[:PAGE_CHARS], "links": [], "method": "api",
-                    "board": name, "open_roles": len(roles), "security_roles": len(security)}
+                    "board": name, "open_roles": len(roles), "security_roles": len(security),
+                    "security_titles": security[:10]}
             remember(api_url, page)
             return {**page, "cached": False}
     return None
@@ -241,7 +242,8 @@ def research_company(domain, warnings=None):
     """
     warnings = warnings if warnings is not None else []
     base = "https://" + domain
-    result = {"docs": [], "log": [], "certified": None, "open_roles": None, "security_roles": None}
+    result = {"docs": [], "log": [], "certified": None, "open_roles": None, "security_roles": None,
+              "security_titles": []}
     budget = [MAX_PAGES]
     seen = set()
 
@@ -301,6 +303,7 @@ def _research(domain, base, result, get):
         result["log"].append({"url": board["url"], "method": "api", "cached": board["cached"],
                               "words": len(board["text"].split())})
         result["open_roles"], result["security_roles"] = board["open_roles"], board["security_roles"]
+        result["security_titles"] = board.get("security_titles", [])   # cached boards before this have none
 
     # 3. Enterprise tier on pricing, then who buys it.
     for words, fallback, label in ((("pricing", "plans"), "/pricing", "Pricing page"),

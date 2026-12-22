@@ -85,6 +85,11 @@ export const useSettings = () => useRemote<Settings>('/api/settings');
 
 export const usePage = (url: string | null) => useRemote<CachedPage>(url ? '/api/page?url=' + encodeURIComponent(url) : null);
 
+/** The Growth Lead approves a fit-review company: the server looks up its contact (one Hunter credit). */
+export async function approveFit(id: number): Promise<Lead> {
+  return (await postJson<{ lead: Lead }>('/api/leads/approve', { id })).lead;
+}
+
 /** Start a discovery run. Runs spend Gemini and Hunter credits. */
 export async function startRun(mode: 'list' | 'live', listText = ''): Promise<number> {
   const response = await fetch('/api/discovery/run', {

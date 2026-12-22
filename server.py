@@ -199,6 +199,8 @@ class Handler(BaseHTTPRequestHandler):
                 if body.get("mode") not in ("live", "list"):
                     raise ValueError("Say which run to start: mode live or list.")   # runs spend credits
                 self.send_json(202, {"run_id": discovery.start_run(body["mode"], domains=body.get("domains"))})
+            elif path == "/api/leads/approve":
+                self.send_json(200, {"lead": discovery.approve_fit(int(self.read_json().get("id", 0)))})
             elif path == "/api/workspace/import":
                 ids = {int(i) for i in self.read_json().get("lead_ids", [])}
                 leads = [lead for lead in discovery.all_leads() if lead["id"] in ids]   # never trust lead data from the page

@@ -110,6 +110,15 @@ class ServerTests(unittest.TestCase):
             status, body = self.request("POST", "/api/workspace/import", json.dumps({"lead_ids": [lead_id]}))
         return status, json.loads(body)
 
+    def test_approve_fit_through_the_api(self):
+        with patch.object(server.discovery, "approve_fit", return_value={"id": 7, "status": "qualified"}) as approve:
+            status, body = self.request("POST", "/api/leads/approve", json.dumps({"id": 7}))
+        self.assertEqual((status, json.loads(body)["lead"]["status"]), (200, "qualified"))
+        approve.assert_called_once_with(7)
+        with patch.object(server.discovery, "approve_fit", side_effect=ValueError("Only fit-review companies can be approved.")):
+            status, body = self.request("POST", "/api/leads/approve", json.dumps({"id": 8}))
+        self.assertEqual(status, 400)
+
     def test_imported_leads_are_sent_to_the_crm(self):
         synced = []
         crm = type("C", (), {"name": "hubspot", "sync_leads": lambda self, leads: synced.extend(leads) or len(leads)})()

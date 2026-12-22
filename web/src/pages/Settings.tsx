@@ -112,17 +112,22 @@ function Rubrics({ s }: { s: SettingsData }) {
                 <span className="num ml-auto text-muted">{sig.max} pts</span>
               </div>
               <ul className="mt-2 space-y-1">
-                {sig.tiers.map((t) => (
-                  <li key={t.points} className="flex gap-3 text-[12px]">
+                {sig.tiers.map((t, i) => (
+                  <li key={i} className="flex items-start gap-3 text-[12px]">
                     <span className="num w-6 shrink-0 text-right text-ink">{t.points}</span>
-                    <span className="text-muted">{t.rule}</span>
+                    <span className="min-w-0 flex-1 text-muted">{t.rule}</span>
+                    {t.by && <Pill tone={t.by === 'model' ? 'zinc' : 'indigo'}>{t.by === 'model' ? 'Gemini' : t.by === 'code' ? 'Code' : 'Code or Gemini'}</Pill>}
                   </li>
                 ))}
               </ul>
             </li>
           ))}
         </ul>
-        <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">Every point needs a quote found word for word in a source; ungrounded points are set to 0.</p>
+        <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">
+          Gemini reads, our rules decide. Gemini only reports facts, each with a quote that code finds word for word on the page;
+          code reads the rest itself. This table turns facts into points, applied in order up to each signal's maximum,
+          so the same pages always give the same score.
+        </p>
       </Section>
     </>
   );

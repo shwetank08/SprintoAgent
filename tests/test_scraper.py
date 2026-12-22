@@ -225,6 +225,7 @@ class ScraperTests(unittest.TestCase):
             result = s.research_company("acme.com")
         self.assertIsNone(result["certified"])
         self.assertEqual(result["open_roles"], 1)
+        self.assertEqual(result["security_titles"], ["Head of Security"])   # named in the score
         labels = " ".join(doc["label"] for doc in result["docs"])
         for expected in ("Homepage", "Trust and security", "Careers", "Lever", "Pricing"):
             self.assertIn(expected, labels)

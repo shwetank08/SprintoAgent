@@ -351,7 +351,7 @@ def parse_mail(raw, uid):
             "auto": msg.get("Auto-Submitted", "no").lower() != "no"}
 
 
-def calendar_invite(start, end, summary, organizer, attendee, key):
+def calendar_invite(start, end, summary, organizer, attendee, key, link=""):
     """A standard calendar request (.ics) that Google, Outlook and Apple Calendar can add."""
     def utc(moment):
         return moment.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -363,7 +363,10 @@ def calendar_invite(start, end, summary, organizer, attendee, key):
              "BEGIN:VEVENT", f"UID:{hashlib.sha256(key.encode()).hexdigest()[:24]}@sprinto-agent",
              f"DTSTAMP:{utc(datetime.now(timezone.utc))}", f"DTSTART:{utc(start)}", f"DTEND:{utc(end)}",
              f"SUMMARY:{escape(summary)}", f"ORGANIZER:mailto:{organizer}",
-             f"ATTENDEE;RSVP=TRUE:mailto:{attendee}", "STATUS:CONFIRMED", "END:VEVENT", "END:VCALENDAR"]
+             f"ATTENDEE;RSVP=TRUE:mailto:{attendee}", "STATUS:CONFIRMED"]
+    if link:                                    # the video call: where calendars show "Join"
+        lines += [f"LOCATION:{link}", f"URL:{link}", f"DESCRIPTION:{escape('Join the video call: ' + link)}"]
+    lines += ["END:VEVENT", "END:VCALENDAR"]
     return "\r\n".join(lines) + "\r\n"
 
 

@@ -1,9 +1,9 @@
-import { ArrowLeft, Check, Download, FileText, Loader2, Minus, SearchX } from 'lucide-react';
+import { ArrowLeft, Check, Download, FileText, Loader2, Minus, SearchX, UserCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { methodTone } from '../components/EvidencePanel';
+import { methodTone, ReadBy } from '../components/EvidencePanel';
 import { EmptyState, ExternalLink, Pill, ScoreBar, Section } from '../components/ui';
-import { useLeads, usePage, useSettings } from '../lib/api';
+import { approveFit, useLeads, usePage, useSettings } from '../lib/api';
 import { fetchLabels, formatDateTime, formatNumber, leadStatus, pathOf, READ_METHODS, stageText } from '../lib/format';
 import { certification, ladderRank, pagesRead, pagesTried, stageConfirmed, wordsRead } from '../lib/signals';
 import { useToast, useWorkspace } from '../lib/store';
@@ -11,7 +11,8 @@ import type { Lead, Settings } from '../lib/types';
 
 export function ProspectDetail() {
   const { id } = useParams();
-  const { leads, loading, error } = useLeads();
+  const { leads, loading, error, reload } = useLeads();
+  const [approving, setApproving] = useState(false);
   const { data: settings } = useSettings();
   const lead = leads.find((l) => l.id === Number(id));
   const { importLeads, isImported } = useWorkspace();
@@ -54,10 +55,41 @@ export function ProspectDetail() {
           <span className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
             <span className="text-[12px] text-faint">ICP</span>
             <ScoreBar score={lead.score} />
+            {lead.status === 'fit_review' && (
+              <button
+                type="button"
+                className="btn btn-primary ml-auto sm:ml-0"
+                disabled={approving}
+                title="Spot-check done: find the contact (one Hunter credit) and make it qualified"
+                onClick={async () => {
+                  setApproving(true);
+                  try {
+                    const approved = await approveFit(lead.id);
+                    toast(
+                      approved.status === 'qualified'
+                        ? `Approved ${lead.name}: contact found (${approved.role || 'decision-maker'}). Import it to draft the email.`
+                        : `Approved ${lead.name}, but Hunter found nobody on the ladder: it needs a contact.`,
+                    );
+                    reload();
+                  } catch (e) {
+                    toast(e instanceof Error ? e.message : 'The approval failed.');
+                  } finally {
+                    setApproving(false);
+                  }
+                }}
+              >
+                {approving ? (
+                  <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" />
+                ) : (
+                  <UserCheck className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+                )}
+                Approve fit
+              </button>
+            )}
             <button
               type="button"
               className="btn ml-auto sm:ml-0"
-              disabled={imported}
+              disabled={imported || lead.status === 'fit_review'}
               onClick={async () => {
                 try {
                   const { crmWarning } = await importLeads([lead]);
@@ -74,6 +106,17 @@ export function ProspectDetail() {
           </span>
         </div>
         <p className="mt-2 max-w-3xl text-[13px] text-muted">{lead.evidence}</p>
+        {lead.status === 'fit_review' && (
+          <p className="mt-1 max-w-3xl text-[12px] text-amber-800">
+            Fit review (score {lead.score}): the rules found some evidence but not enough to qualify on their own. Check the facts below; Approve fit
+            looks up the contact and makes it qualified.
+          </p>
+        )}
+        {lead.approved_by && (
+          <p className="mt-1 text-[12px] text-faint">
+            Approved by the {lead.approved_by} after review · score unchanged at {lead.score}
+          </p>
+        )}
         <p className="num mt-1 text-[11px] text-faint">
           Run #{lead.run_id} · {formatDateTime(lead.run_started)} · {lead.run_mode === 'list' ? 'Monday list' : 'Funding news'}
         </p>
@@ -143,8 +186,9 @@ function ScoreRubric({ lead, settings }: { lead: Lead; settings: Settings | null
       <ul className="divide-y divide-line">
         {(signals.length ? signals : lead.points.map((_, i) => ({ name: `Signal ${i + 1}`, max: 0, computed: false, tiers: [] }))).map((s, i) => {
           const points = lead.points[i] ?? 0;
+          const rows = (lead.signal_evidence ?? []).filter((e) => e.signal === s.name && e.rule);
           const ev = lead.signal_evidence?.find((e) => e.signal === s.name);
-          const tier = s.tiers.find((t) => t.points === points);
+          const tier = rows.length ? undefined : s.tiers.find((t) => t.points === points);   // runs before the rules table
           return (
             <li key={s.name} className="px-4 py-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -157,8 +201,18 @@ function ScoreRubric({ lead, settings }: { lead: Lead; settings: Settings | null
               <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-ink/8" aria-hidden="true">
                 <div className="h-full rounded-full bg-accent" style={{ width: `${s.max ? (points / s.max) * 100 : 0}%` }} />
               </div>
+              {rows.map((row) => (
+                <div key={row.fact} className="mt-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+                    <span className="num text-ink">+{row.points}</span>
+                    <span className="min-w-0 text-muted">{row.rule}</span>
+                    <ReadBy by={row.by ?? 'code'} />
+                  </div>
+                  {row.quote && <blockquote className="mt-1 border-l-2 border-line-strong pl-2.5 text-[12px] text-muted">“{row.quote}”</blockquote>}
+                </div>
+              ))}
               {tier && <p className="mt-1.5 text-[12px] text-faint">{tier.rule}</p>}
-              {ev?.quote && !ev.computed && <blockquote className="mt-1 border-l-2 border-line-strong pl-2.5 text-[12px] text-muted">“{ev.quote}”</blockquote>}
+              {!rows.length && ev?.quote && !ev.computed && <blockquote className="mt-1 border-l-2 border-line-strong pl-2.5 text-[12px] text-muted">“{ev.quote}”</blockquote>}
             </li>
           );
         })}

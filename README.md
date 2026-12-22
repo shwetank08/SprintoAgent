@@ -65,14 +65,23 @@ Indexed third-party references may be incomplete. Sites that require login or do
 
 ## Scoring
 
-Gemini scores six signals against a written rubric in `discovery.py` (`RUBRIC`). Each signal has fixed tiers, for example 25, 10 or 0 for enterprise buyer pressure, and needs a verbatim quote plus a one-line reason. Code then enforces the rules rather than trusting the model:
+**Gemini reads, our rules decide** ([scoring.py](scoring.py)). Following Session 2's rule, "have the model extract facts into named fields, then check them in code", the score is built in two steps:
 
-- Points without a quote found word for word in a source are set to zero, and any other number is rounded down to the nearest allowed tier.
-- **Certification gap** is not scored by the model: it is 15 when the company's trust or security page was read and makes no SOC 2 or ISO 27001 claim, 7 when other pages were read but no such page exists, and 0 when nothing was read.
-- A company is dropped as already certified when its site uses certification wording, or when Gemini quotes a SOC 2 or ISO 27001 badge or listing from a source.
-- Only B2B SaaS companies can qualify. Hardware, services and consumer products are dropped as "Not SaaS", and never use Hunter credits.
+1. **Facts.** Code reads what a pattern can find reliably, with no model: SSO, SAML, SCIM or audit logs on the pricing page, security or compliance job titles, "working towards SOC 2", a regulated sector, months since the funding article's date, open roles on the job board, and whether the trust page was read. Gemini reads only what needs understanding: who the customers are, whether it is B2B SaaS, and whether it handles personal data. A Gemini fact counts only if its exact quote is found word for word in the page it names.
+2. **Points.** A fixed table turns facts into the six Session 2 signals (100 points). Gemini never gives points, so the same pages always give the same score.
 
-Each lead's details show the points, quote and reason for every signal, so the reviewer can check the score.
+| Signal (max) | Fact → points | Read by |
+|---|---|---|
+| Enterprise buyer pressure (25) | sells to enterprise customers → 15; SSO / audit logs / security reviews offered → 10 | Gemini; code |
+| Active compliance intent (25) | security, compliance or GRC role open → 15; preparing its own SOC 2 / ISO 27001 → 10 | code; code (Gemini as fallback) |
+| Growth momentum (15) | funded in the last 12 months → 10 (12–18 months → 5); 5+ open roles → 5 | code |
+| Certification gap (15) | trust page read with no certification claim → 15; pages read but no trust page → 7 | code |
+| Security-sensitive buyers (10) | customers in finance, insurance, healthcare or government → 10; handles personal data → 5 | code; Gemini |
+| Cloud-native stack (10) | software delivered over the internet → 10 | Gemini |
+
+70+ qualifies, 40–69 goes to fit review, under 40 is dropped. Already certified, not B2B SaaS, or outside Series A–C ends the assessment before points matter, and only qualified companies use Hunter credits.
+
+Every point is stored as a row: `lead_facts` holds each fact with its value, quote, URL and who read it (`code` or `model`), and `signal_scores` holds each point with its rule. The prospect page shows the same thing, with a "Read by code" or "Read by Gemini" label on every point, and Settings shows the table from the code that runs.
 
 ## Scraper
 
@@ -106,7 +115,8 @@ The full table design is in [docs/reply-agent-design.md](docs/reply-agent-design
 
 After you approve a draft, the reply agent ([reply_agent.py](reply_agent.py), built with LangGraph) takes over the conversation. Its design, the five decisions (tools, state, edges, retry table, framework) and the database are written up in **[docs/reply-agent-design.md](docs/reply-agent-design.md)**. Print the graph the code actually builds with `python reply_agent.py`.
 
-- **Tools:** `check_calendar`, `propose_time` (sends email), `book_meeting`, `confirm_meeting` (emails a calendar invite), `update_crm`. Reading the reply is done by Gemini Flash-Lite.
+- **Tools:** `check_calendar`, `propose_time` (sends email), `book_meeting`, `confirm_meeting` (emails a calendar invite with a video link), `update_crm`. Reading the reply is done by Gemini Flash-Lite.
+- **Video link:** every booked call gets its own Jitsi Meet room (free, no account), in the confirmation email, the calendar invite (Location) and the Live page, and stored in `meetings.meeting_link`.
 - **Booking rules:** 30-minute calls, weekdays 10:00–18:00 IST, never back to back (30 minutes free on each side), up to 3 times per email, a person takes over after 3 rounds.
 - **Fixed recipient (Demo Day rule):** every email and calendar invite goes to `info@dayoneconsulting.in`, set as `RECIPIENT` in [reply_agent.py](reply_agent.py). The contact the research found is only used for the greeting and shown in the dashboard; no real prospect is ever emailed.
 - **Safety:** an email is never sent twice for the same step, a time is only booked if it was offered and is still free, and anything the agent cannot handle safely is handed to you on the Replies page.

@@ -11,7 +11,7 @@ import scraper
 import store
 
 # Parents before children, so every reference points at a row that is already there.
-TABLES = ["runs", "leads", "companies", "contacts", "drafts", "reviews", "threads", "messages",
+TABLES = ["runs", "leads", "lead_facts", "signal_scores", "companies", "contacts", "drafts", "reviews", "threads", "messages",
           "proposals", "meetings", "crm_log", "tool_attempts", "page_cache"]
 
 

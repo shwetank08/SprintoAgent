@@ -89,6 +89,7 @@ CREATE TABLE IF NOT EXISTS meetings (
     thread_id INTEGER NOT NULL REFERENCES threads(id),
     start TEXT NOT NULL, end TEXT NOT NULL,
     event_id TEXT, booking_key TEXT NOT NULL UNIQUE,
+    meeting_link TEXT NOT NULL DEFAULT '',     -- the video call (a Jitsi room) sent with the invite
     status TEXT NOT NULL DEFAULT 'booked' CHECK (status IN ('booked','cancelled')),
     created TEXT NOT NULL
 );
@@ -130,6 +131,8 @@ def init():
         for column in ("reason", "quote"):                 # databases made before these columns existed
             if column not in have:
                 db.execute(f"ALTER TABLE messages ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+        if "meeting_link" not in db_layer.columns(db, "meetings"):
+            db.execute("ALTER TABLE meetings ADD COLUMN meeting_link TEXT NOT NULL DEFAULT ''")
 
 
 def claim(name, seconds):

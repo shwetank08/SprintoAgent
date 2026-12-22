@@ -10,6 +10,15 @@ export function methodTone(method: string) {
   return READ_METHODS.has(method) ? 'emerald' : method === 'empty' || method === 'missing' ? 'zinc' : 'amber';
 }
 
+/** Who read the fact a point rests on: our code, or Gemini (whose quote code then checked). */
+export function ReadBy({ by }: { by: string }) {
+  return by === 'model' ? (
+    <Pill tone="zinc" title="Gemini reported this fact; code found its exact quote on the page">Read by Gemini</Pill>
+  ) : (
+    <Pill tone="indigo" title="Read by our own rules, with no model involved">Read by code</Pill>
+  );
+}
+
 export function EvidencePanel({ lead, maxPages = 6 }: { lead: Evidence; maxPages?: number }) {
   const log = lead.research_log ?? [];
   // Older runs stored evidence without points: keep those; drop only entries that scored 0.
@@ -67,10 +76,13 @@ export function EvidencePanel({ lead, maxPages = 6 }: { lead: Evidence; maxPages
               <li key={e.signal + i}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-ink">{e.signal}</span>
-                  {e.points !== undefined && <span className="num text-[12px] text-muted">+{e.points}</span>}
+                  <span className="flex items-center gap-1.5">
+                    {e.by && <ReadBy by={e.by} />}
+                    {e.points !== undefined && <span className="num text-[12px] text-muted">+{e.points}</span>}
+                  </span>
                 </div>
-                {!e.computed && e.quote && <blockquote className="mt-1 border-l-2 border-line-strong pl-2.5 text-[12.5px] text-muted">“{e.quote}”</blockquote>}
-                {e.reason && <p className="mt-1 text-[12px] text-faint">{e.reason}</p>}
+                {(e.rule || e.reason) && <p className="mt-1 text-[12px] text-faint">{e.rule || e.reason}</p>}
+                {e.quote && (e.by || !e.computed) && <blockquote className="mt-1 border-l-2 border-line-strong pl-2.5 text-[12.5px] text-muted">“{e.quote}”</blockquote>}
                 {e.url && (
                   <ExternalLink href={e.url} className="num mt-0.5 inline-block text-[11px]">
                     {pathOf(e.url)}

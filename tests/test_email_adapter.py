@@ -206,6 +206,15 @@ class InviteTests(unittest.TestCase):
         self.assertTrue(ics.endswith("END:VCALENDAR\r\n"))
 
 
+    def test_invite_carries_the_video_link(self):
+        start = datetime(2026, 12, 23, 10, 0, tzinfo=IST)
+        link = "https://meet.jit.si/Sprinto-Acme-1a2b3c4d"
+        ics = adapters.calendar_invite(start, start + timedelta(minutes=30), "Sprinto × Acme",
+                                       ME, "info@dayoneconsulting.in", "thread1:book", link)
+        self.assertIn(f"LOCATION:{link}\r\n", ics)
+        self.assertIn(f"URL:{link}\r\n", ics)
+        self.assertIn("DESCRIPTION:Join the video call: " + link, ics)
+
 class ChoosingTests(unittest.TestCase):
     ENV = {"MAIL_ADDRESS": ME, "MAIL_PASSWORD": "pw", "MAIL_SMTP_HOST": "smtp.zoho.in", "MAIL_IMAP_HOST": "imap.zoho.in"}
 
