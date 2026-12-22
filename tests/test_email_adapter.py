@@ -150,6 +150,48 @@ class MailboxTests(unittest.TestCase):
         self.assertEqual([e for e in self.log if e[0] == "fetch"], [("fetch", 5)])
 
 
+class ConnectionTests(unittest.TestCase):
+    """How the real mailbox opens its SMTP connection (port 465 is blocked on some networks; 587 is not)."""
+
+    def connections(self, env):
+        opened = []
+
+        class Plain:
+            def __init__(self, host, port, timeout=None):
+                opened.append(("plain", host, port))
+
+            def ehlo(self):
+                pass
+
+            def starttls(self, context=None):
+                opened.append(("starttls",))
+
+            def login(self, user, password):
+                pass
+
+            def send_message(self, msg):
+                opened.append(("sent",))
+
+            def quit(self):
+                pass
+
+        class Wrapped(Plain):
+            def __init__(self, host, port, timeout=None, context=None):
+                opened.append(("ssl", host, port))
+
+        with patch.dict(os.environ, {**ChoosingTests.ENV, **env}, clear=True), \
+             patch.object(adapters, "google_ready", return_value=False), \
+             patch.object(adapters.smtplib, "SMTP", Plain), patch.object(adapters.smtplib, "SMTP_SSL", Wrapped):
+            adapters.mailbox().send("info@dayoneconsulting.in", "s", "b", "k")
+        return opened
+
+    def test_sending_uses_port_587_with_starttls_by_default(self):
+        self.assertEqual(self.connections({}), [("plain", "smtp.zoho.in", 587), ("starttls",), ("sent",)])
+
+    def test_port_465_opens_an_encrypted_connection_directly(self):
+        self.assertEqual(self.connections({"MAIL_SMTP_PORT": "465"}), [("ssl", "smtp.zoho.in", 465), ("sent",)])
+
+
 class InviteTests(unittest.TestCase):
     def test_invite_is_a_valid_calendar_request_in_utc(self):
         start = datetime(2026, 12, 23, 10, 0, tzinfo=IST)
@@ -174,6 +216,13 @@ class ChoosingTests(unittest.TestCase):
             self.assertTrue(box.connected)
             self.assertEqual(adapters.status()["email"], {"connected": True, "address": ME, "provider": "zoho"})
             self.assertEqual((adapters.status()["mail"], adapters.status()["mail_address"]), ("Zoho Mail", ME))
+
+    def test_a_gmail_app_password_mailbox_is_shown_as_gmail(self):
+        env = {"MAIL_ADDRESS": "agent@gmail.com", "MAIL_PASSWORD": "pw",
+               "MAIL_SMTP_HOST": "smtp.gmail.com", "MAIL_IMAP_HOST": "imap.gmail.com"}
+        with patch.dict(os.environ, env, clear=True), patch.object(adapters, "google_ready", return_value=False):
+            self.assertEqual(adapters.mailbox().name, "gmail")
+            self.assertEqual((adapters.status()["mail"], adapters.status()["mail_address"]), ("Gmail", "agent@gmail.com"))
 
     def test_without_settings_the_test_outbox_is_used(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(adapters, "google_ready", return_value=False):

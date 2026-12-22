@@ -242,11 +242,11 @@ class EmailMailbox:
     """Sends through SMTP and reads replies through IMAP with an app password (Zoho, Outlook, Gmail...)."""
     connected = True
 
-    def __init__(self, address, password, smtp_host, imap_host, smtp=None, imap=None, timeout=20):
+    def __init__(self, address, password, smtp_host, imap_host, smtp=None, imap=None, timeout=20, smtp_port=587):
         self.address, self.password = address.strip().lower(), password
-        self.name = "zoho" if "zoho" in smtp_host else "email"
+        self.name = provider_of(smtp_host)
         context = ssl.create_default_context()
-        self._smtp = smtp or (lambda: smtplib.SMTP_SSL(smtp_host, 465, timeout=timeout, context=context))
+        self._smtp = smtp or (lambda: smtp_connect(smtp_host, smtp_port, timeout, context))
         self._imap = imap or (lambda: imaplib.IMAP4_SSL(imap_host, 993, ssl_context=context, timeout=timeout))
         self._seen = {}                                # IMAP UID -> parsed message: each is downloaded once
 
@@ -295,6 +295,23 @@ class EmailMailbox:
                 self._seen[uid] = parse_mail(raw, uid)
         inbox.logout()
         return [self._seen[uid] for uid in uids]
+
+
+def provider_of(smtp_host):
+    """The mailbox's provider, from its SMTP server: zoho, gmail, or email for any other."""
+    return next((name for name in ("zoho", "gmail") if name in smtp_host.lower()), "email")
+
+
+def smtp_connect(host, port, timeout, context):
+    """Port 465 is encrypted from the start; any other port (587 by default) upgrades with STARTTLS.
+    587 is the default because some networks block 465."""
+    if port == 465:
+        return smtplib.SMTP_SSL(host, port, timeout=timeout, context=context)
+    server = smtplib.SMTP(host, port, timeout=timeout)
+    server.ehlo()
+    server.starttls(context=context)
+    server.ehlo()
+    return server
 
 
 def _mail_call(action):
@@ -387,7 +404,10 @@ def mailbox():
     if google_ready():
         return GmailMailbox()
     settings = email_settings()
-    return EmailMailbox(*settings) if settings else LocalMailbox()
+    if not settings:
+        return LocalMailbox()
+    port = int(os.environ.get("MAIL_SMTP_PORT", "587").strip() or 587)
+    return EmailMailbox(*settings, smtp_port=port)
 
 
 def calendar():
@@ -402,8 +422,8 @@ def status():
     connected = google_ready()
     settings = email_settings()
     email_state = {"connected": bool(settings), "address": settings[0].lower() if settings else "",
-                   "provider": ("zoho" if "zoho" in settings[2] else "email") if settings else ""}
-    mail = "Gmail" if connected else {"zoho": "Zoho Mail", "email": "Email"}.get(email_state["provider"], "")
+                   "provider": provider_of(settings[2]) if settings else ""}
+    mail = "Gmail" if connected else {"zoho": "Zoho Mail", "gmail": "Gmail", "email": "Email"}.get(email_state["provider"], "")
     return {"gmail": connected, "calendar": connected, "client_file": CLIENT_FILE.exists(), "crm": "local",
             "email": email_state, "mail": mail, "mail_address": email_state["address"] if mail and not connected else ""}
 
