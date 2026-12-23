@@ -103,8 +103,16 @@ class _Postgres:
             self.conn.execute(postgres_sql(statement))
 
 
+def pooled_url(url):
+    """Supabase's session pooler (port 5432) gives each client its own connection and allows only 15, which
+    serverless instances use up. Its transaction pooler (port 6543) shares them between requests."""
+    return re.sub(r"(@[^/@]*\.pooler\.supabase\.com):5432(/|$)", r"\1:6543\2", url)
+
+
 def _pool(url, schema):
     from psycopg_pool import ConnectionPool
+
+    url = pooled_url(url)
 
     key = (url, schema)
     with _pools_lock:
@@ -117,7 +125,8 @@ def _pool(url, schema):
             kwargs = {"prepare_threshold": None, "row_factory": _row_factory}
             if schema:
                 kwargs["options"] = f"-c search_path={schema}"
-            _pools[key] = ConnectionPool(url, kwargs=kwargs, min_size=0, max_size=4, open=True, timeout=20)
+            _pools[key] = ConnectionPool(url, kwargs=kwargs, min_size=0, max_size=2 if os.environ.get("VERCEL") else 4,
+                                          max_idle=60, open=True, timeout=20)
         return _pools[key]
 
 

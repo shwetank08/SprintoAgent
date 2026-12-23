@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import tempfile
 import threading
@@ -126,6 +127,45 @@ class DiscoveryTests(unittest.TestCase):
         find_contact.assert_not_called()
         with self.assertRaises(ValueError):
             d.approve_fit(99999)
+
+    def test_a_rerun_keeps_the_contact_and_approval_already_found(self):
+        lead_id = self.stored_lead()
+        with patch.object(d, "find_contact", return_value={"contact": "Priya Shah", "role": "CTO", "email": "priya@acme.com"}):
+            d.approve_fit(lead_id)
+        self.stored_lead(score=62)                                   # the same company, researched again
+        newest = d.all_leads()[0]
+        self.assertNotEqual(newest["id"], lead_id)
+        self.assertEqual((newest["contact"], newest["email"]), ("Priya Shah", "priya@acme.com"))
+        self.assertEqual((newest["status"], newest["approved_by"], newest["score"]), ("qualified", "Growth Lead", 62))
+
+    def test_a_rerun_that_drops_the_company_keeps_the_contact_but_not_the_approval(self):
+        lead_id = self.stored_lead()
+        with patch.object(d, "find_contact", return_value={"contact": "Priya Shah", "role": "CTO", "email": "priya@acme.com"}):
+            d.approve_fit(lead_id)
+        self.stored_lead(status="dropped", score=30)
+        newest = d.all_leads()[0]
+        self.assertEqual((newest["status"], newest["contact"]), ("dropped", "Priya Shah"))
+        self.assertNotIn("approved_by", newest)
+
+    def test_a_known_contact_is_reused_instead_of_a_new_hunter_search(self):
+        self.stored_lead(contact="Priya Shah", role="CTO", email="priya@acme.com", status="qualified")
+        with patch.object(d, "hunter") as hunter:
+            self.assertEqual(d.known_contact("acme.com")["email"], "priya@acme.com")
+            self.assertEqual(d.known_contact("other.com"), {})
+        hunter.assert_not_called()
+
+    def test_restoring_contacts_fixes_leads_saved_before_this_rule(self):
+        self.stored_lead(contact="Priya Shah", role="CTO", email="priya@acme.com", status="qualified",
+                         approved_by="Growth Lead", approved_at="2026-12-23T08:00:00+00:00")
+        with d.connect() as db:                                      # a rerun saved the old way, with no contact
+            db.execute("INSERT INTO runs(started,mode,trigger,status) VALUES('2026-12-23','list','manual','completed')")
+            run = db.execute("SELECT MAX(id) FROM runs").fetchone()[0]
+            db.execute("INSERT INTO leads(run_id,domain,payload) VALUES(?,?,?)", (run, "acme.com", json.dumps(
+                {"name": "Acme", "domain": "acme.com", "stage": "A", "points": [0] * 6, "score": 60, "status": "fit_review"})))
+        self.assertEqual(d.restore_contacts(), 1)
+        newest = d.all_leads()[0]
+        self.assertEqual((newest["contact"], newest["status"]), ("Priya Shah", "qualified"))
+        self.assertEqual(d.restore_contacts(), 0)                    # running it again changes nothing
 
     def test_old_demo_runs_are_removed(self):
         with d.connect() as db:

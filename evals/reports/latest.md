@@ -1,6 +1,6 @@
 # Eval report
 
-Run 23 Dec 2026 14:01 IST · offline: the model's answers come from the rows
+Run 23 Dec 2026 14:34 IST · offline: the model's answers come from the rows
 
 | Severity | Pass | Fail | Skipped |
 |---|---|---|---|

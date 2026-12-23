@@ -592,7 +592,7 @@ def evaluate_company(name, stage, news, domain, warnings):
         # Contact lookups use Hunter credits, so only confirmed Series A-C SaaS fits get one.
         if domain:
             try:
-                contact = find_contact(domain, size)
+                contact = known_contact(domain) or find_contact(domain, size)
             except (OSError, ValueError, urllib.error.URLError) as error:
                 warnings.append(f"Hunter contact lookup failed for {name}: {why(error)}.")
         status = "qualified" if contact else "needs_contact"
@@ -637,6 +637,59 @@ def start_run(mode="live", trigger="manual", scheduled_day=None, domains=None):
     return run_id
 
 
+CONTACT_FIELDS = ("contact", "role", "email", "contact_source", "contact_confidence")
+
+
+def earlier_lead(db, domain, before_id=None, need="email"):
+    """The newest earlier lead for this company that has the field (a contact, or an approval)."""
+    rows = db.execute("SELECT id, payload FROM leads WHERE domain=? ORDER BY id DESC", (domain,)).fetchall()
+    for row in rows:
+        if before_id is not None and row["id"] >= before_id:
+            continue
+        payload = json.loads(row["payload"])
+        if payload.get(need):
+            return payload
+    return None
+
+
+def carry_over(db, lead, before_id=None):
+    """A rerun keeps what was already found for the company: the Hunter contact (no new credit is
+    spent) and, while it is still in review, the Growth Lead's approval. Returns True if it changed."""
+    domain = lead.get("domain")
+    if not domain or lead.get("email"):
+        return False
+    earlier = earlier_lead(db, domain, before_id)
+    if not earlier:
+        return False
+    lead.update({field: earlier[field] for field in CONTACT_FIELDS if earlier.get(field) is not None})
+    lead["contact_reused"] = True
+    if lead.get("status") == "needs_contact":
+        lead["status"] = "qualified"
+    approved = earlier_lead(db, domain, before_id, need="approved_by")
+    if approved and lead.get("status") == "fit_review":
+        lead.update(status="qualified", approved_by=approved["approved_by"], approved_at=approved.get("approved_at"))
+    return True
+
+
+def known_contact(domain):
+    """A contact Hunter already found for this company, so it is not looked up (and paid for) again."""
+    with connect() as db:
+        earlier = earlier_lead(db, domain)
+    return {field: earlier[field] for field in CONTACT_FIELDS if earlier.get(field) is not None} if earlier else {}
+
+
+def restore_contacts():
+    """Give leads saved without a contact the one an earlier run found. Returns how many changed."""
+    changed = 0
+    with connect() as db:
+        for row in db.execute("SELECT id, payload FROM leads ORDER BY id").fetchall():
+            lead = json.loads(row["payload"])
+            if carry_over(db, lead, before_id=row["id"]):
+                db.execute("UPDATE leads SET payload=? WHERE id=?", (json.dumps(lead, ensure_ascii=False), row["id"]))
+                changed += 1
+    return changed
+
+
 def execute_run(run_id, domains=None):
     warnings = []
     status = "completed"
@@ -645,6 +698,7 @@ def execute_run(run_id, domains=None):
         with connect() as db:
             for lead in leads:
                 domain = lead.get("domain") or "name:" + normalize_name(lead["name"])
+                carry_over(db, lead)
                 row = db.execute("INSERT INTO leads(run_id,domain,payload) VALUES(?,?,?) ON CONFLICT DO NOTHING",
                                  (run_id, domain, json.dumps(lead, ensure_ascii=False)))
                 if row.rowcount == 1:
@@ -716,7 +770,8 @@ def approve_fit(lead_id):
     if lead.get("status") != "fit_review":
         raise ValueError("Only companies in fit review (40-69, or unread websites) can be approved.")
     try:
-        contact = find_contact(lead["domain"], lead.get("size") or 0) if lead.get("domain") else {}
+        contact = (known_contact(lead["domain"]) or find_contact(lead["domain"], lead.get("size") or 0)
+                   if lead.get("domain") else {})
     except (OSError, urllib.error.URLError) as error:
         raise ValueError(f"The Hunter contact lookup failed ({why(error)}); try again.") from error
     lead.update(contact, status="qualified" if contact else "needs_contact", approved_by="Growth Lead",
