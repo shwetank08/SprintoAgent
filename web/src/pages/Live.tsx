@@ -11,6 +11,7 @@ import { Info } from '../components/ui';
 import { useWorkspace } from '../lib/store';
 import type { Company, LiveData, ReplyIntent, Thread, ThreadMessage } from '../lib/types';
 import { disagreement } from '../lib/workspace';
+import { HomeSkeleton, Loading } from '../components/Skeleton';
 
 const POLL_MS = 2000;
 const MIN_FITS = 3;
@@ -163,10 +164,13 @@ export function Live() {
       </header>
 
       {!data ? (
-        <p className="flex items-center gap-2 py-16 text-muted">
-          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" />
-          {offline ? 'The local server is not reachable. Start it with python server.py.' : 'Loading live results…'}
-        </p>
+        offline ? (
+          <p className="py-16 text-muted">The local server is not reachable. Start it with python server.py.</p>
+        ) : (
+          <Loading label="Loading live results">
+            <HomeSkeleton />
+          </Loading>
+        )
       ) : (
         <>
           <Steps data={data} fits={fits.length} pending={pending.length} />

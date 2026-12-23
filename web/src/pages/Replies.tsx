@@ -1,11 +1,12 @@
 import { AlertTriangle, CalendarCheck, CalendarClock, Clock3, Database, Inbox, Loader2, MailCheck, RefreshCw, Send, Sparkles, Wrench } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EmptyState, PageHeader, Pill, Section } from '../components/ui';
 import { postJson, useThreads } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { useToast } from '../lib/store';
 import type { ReplyIntent, Thread, ThreadStatus } from '../lib/types';
+import { ListSkeleton, Loading } from '../components/Skeleton';
 
 type Tone = 'emerald' | 'amber' | 'rose' | 'zinc' | 'indigo';
 
@@ -64,9 +65,9 @@ export function Replies() {
       />
       {error && <p className="px-4 pt-4 text-rose-700 sm:px-5 lg:px-8 lg:text-[13px]">{error}</p>}
       {loading && !data ? (
-        <p className="flex items-center gap-2 px-4 py-8 text-muted sm:px-5 lg:px-8">
-          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" /> Loading conversations…
-        </p>
+        <Loading label="Loading conversations" className="px-4 py-6 sm:px-5 lg:px-8">
+          <ListSkeleton />
+        </Loading>
       ) : threads.length === 0 ? (
         <div className="grid gap-4 px-4 py-4 sm:gap-5 sm:px-5 sm:py-5 lg:grid-cols-[1fr_300px] lg:px-8 xl:grid-cols-[1fr_320px]">
           <Section title="Conversations">
@@ -114,22 +115,17 @@ const PROVIDER: Record<Thread['provider'], string> = { gmail: 'Gmail', zoho: 'Zo
 
 function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mail: string; recipient: string; onChange: () => void }) {
   const toast = useToast();
-  const [reply, setReply] = useState('');
   const [working, setWorking] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => setError(''), [thread.id]);
   const meeting = thread.meetings.find((m) => m.status === 'booked');
 
   const act = async (path: string, body: unknown, done: string) => {
     setWorking(true);
-    setError('');
     try {
       await postJson(path, body);
-      setReply('');
       toast(done);
       onChange();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'That did not work.');
+      toast(e instanceof Error ? e.message : 'That did not work.');
     } finally {
       setWorking(false);
     }
@@ -208,47 +204,8 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
           ))}
         </ol>
 
-        {thread.status === 'escalated' && <FollowUp key={thread.id} thread={thread} recipient={recipient} onSent={onChange} />}
-
         {(thread.status === 'waiting' || thread.status === 'escalated') && (
-          <form
-            className="space-y-2 border-t border-line p-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              act(`/api/threads/${thread.id}/reply`, { text: reply }, 'The agent read the reply and acted on it.');
-            }}
-          >
-            <label htmlFor="reply" className="label">
-              {mail ? `Replies to ${mail} are picked up within about 10 seconds. To add one by hand, paste it here` : "Paste the prospect's reply"}
-            </label>
-            <textarea
-              id="reply"
-              name="reply"
-              rows={4}
-              value={reply}
-              onChange={(e) => setReply(e.target.value)}
-              placeholder="e.g. Thanks — Tuesday works, or could we do Thursday afternoon?…"
-              className="field w-full resize-y"
-              autoComplete="off"
-            />
-            {error && (
-              <p role="alert" className="text-[12px] text-rose-700">
-                {error}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="submit" className="btn btn-primary" disabled={working || !reply.trim()}>
-                {working ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" /> : <Send className="size-3.5" strokeWidth={1.5} aria-hidden="true" />}
-                Let the AI answer
-              </button>
-              {mail && (
-                <button type="button" className="btn" disabled={working} onClick={() => act('/api/agent/poll', {}, `Checked ${mail} for new replies.`)}>
-                  <RefreshCw className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> Check {mail} Now
-                </button>
-              )}
-              {thread.status === 'escalated' && <span className="text-[12px] text-faint">The AI waits on this conversation until you mark it handled.</span>}
-            </div>
-          </form>
+          <FollowUp key={thread.id} thread={thread} recipient={recipient} mail={mail} onSent={onChange} onCheck={() => act('/api/agent/poll', {}, `Checked ${mail} for new replies.`)} checking={working} />
         )}
       </Section>
 
@@ -343,7 +300,7 @@ function Rules({ data }: { data: ReturnType<typeof useThreads>['data'] }) {
 }
 
 /** For a conversation handed to a person: Gemini drafts a follow-up, the person edits it and sends it. */
-function FollowUp({ thread, recipient, onSent }: { thread: Thread; recipient: string; onSent: () => void }) {
+function FollowUp({ thread, recipient, mail, onSent, onCheck, checking }: { thread: Thread; recipient: string; mail: string; onSent: () => void; onCheck: () => void; checking: boolean }) {
   const toast = useToast();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<'' | 'draft' | 'send'>('');
@@ -356,23 +313,23 @@ function FollowUp({ thread, recipient, onSent }: { thread: Thread; recipient: st
       const { draft } = await postJson<{ draft: string }>(`/api/threads/${thread.id}/followup-draft`, {});
       setText(draft);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gemini could not draft a follow-up. Try again, or write one yourself.');
+      setError(e instanceof Error ? e.message : 'Gemini could not draft a reply. Try again, or write one yourself.');
     } finally {
       setBusy('');
     }
   };
 
   const send = async () => {
-    if (!window.confirm(`Send this follow-up to ${recipient}?`)) return;
+    if (!window.confirm(`Send this reply to ${recipient}?`)) return;
     setBusy('send');
     setError('');
     try {
       await postJson(`/api/threads/${thread.id}/followup`, { text });
       setText('');
-      toast('Follow-up sent. The agent will handle the next reply again.');
+      toast('Reply sent. The AI will handle their next answer.');
       onSent();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The follow-up was not sent.');
+      setError(e instanceof Error ? e.message : 'The reply was not sent.');
     } finally {
       setBusy('');
     }
@@ -382,7 +339,7 @@ function FollowUp({ thread, recipient, onSent }: { thread: Thread; recipient: st
     <div className="space-y-2 border-t border-line bg-accent-soft/40 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label htmlFor="followup" className="label">
-          Your follow-up
+          Your reply to {thread.contact || thread.company}
         </label>
         <button type="button" className="btn" disabled={busy !== ''} onClick={draft}>
           {busy === 'draft' ? (
@@ -399,7 +356,7 @@ function FollowUp({ thread, recipient, onSent }: { thread: Thread; recipient: st
         rows={7}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="Write a reply yourself, or let Gemini draft one from the conversation. Nothing is sent until you click Send."
+        placeholder="Write your reply, or click Draft with Gemini to get one written from the conversation."
         className="field w-full resize-y"
         autoComplete="off"
       />
@@ -415,10 +372,15 @@ function FollowUp({ thread, recipient, onSent }: { thread: Thread; recipient: st
           ) : (
             <Send className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
           )}
-          Send Follow-up
+          Send Reply
         </button>
+        {mail && (
+          <button type="button" className="btn" disabled={checking || busy !== ''} onClick={onCheck}>
+            <RefreshCw className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> Check {mail} Now
+          </button>
+        )}
         <span className="text-[12px] text-faint">
-          Gemini only suggests text: it never promises prices or discounts, and nothing goes out until you send it. Sending hands the conversation back to the agent.
+          Nothing is sent until you click Send Reply. Their answers arrive by themselves{mail ? ` from ${mail} within about 10 seconds` : ''}, and the AI replies to them.
         </span>
       </div>
     </div>

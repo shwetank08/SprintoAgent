@@ -8,6 +8,7 @@ import { fetchLabels, formatDateTime, formatNumber, GLOSSARY, leadStatus, pathOf
 import { certification, ladderRank, pagesRead, pagesTried, stageConfirmed, wordsRead } from '../lib/signals';
 import { useToast, useWorkspace } from '../lib/store';
 import type { Lead, Settings } from '../lib/types';
+import { DetailSkeleton, LinesSkeleton, Loading } from '../components/Skeleton';
 
 export function ProspectDetail() {
   const { id } = useParams();
@@ -30,9 +31,9 @@ export function ProspectDetail() {
 
   if (loading && !lead)
     return (
-      <div className="flex items-center justify-center gap-2 py-24 text-muted">
-        <Loader2 className="size-4 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" /> Loading…
-      </div>
+      <Loading label="Loading company" className="p-4 sm:p-5 lg:p-8">
+        <DetailSkeleton />
+      </Loading>
     );
   if (!lead)
     return (
@@ -280,7 +281,13 @@ function LadderRubric({ lead, settings }: { lead: Lead; settings: Settings | nul
             {i === rank && <Pill tone="emerald">Matched</Pill>}
           </li>
         ))}
-        {!ladder.length && <li className="text-[12px] text-faint">Loading…</li>}
+        {!ladder.length && (
+          <li>
+            <Loading label="Loading">
+              <LinesSkeleton lines={3} />
+            </Loading>
+          </li>
+        )}
       </ol>
       </details>
     </Section>
@@ -325,7 +332,9 @@ function Trace({ lead, maxPages }: { lead: Lead; maxPages: number }) {
             {!selected ? (
               <p className="text-[12px] text-faint">Select a page to see the text the scorer read.</p>
             ) : loading ? (
-              <p className="text-[12px] text-faint">Loading cleaned text…</p>
+              <Loading label="Loading cleaned text">
+                <LinesSkeleton lines={6} />
+              </Loading>
             ) : error || !page ? (
               <p className="text-[12px] text-faint">{error || 'Not cached.'} Cached pages are kept for 7 days.</p>
             ) : (

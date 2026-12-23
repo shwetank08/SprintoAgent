@@ -1,4 +1,4 @@
-import { ArrowDownUp, Building2, Download, Loader2, Radar, Search, Sparkles } from 'lucide-react';
+import { ArrowDownUp, Building2, Download, Radar, Search, Sparkles } from 'lucide-react';
 import { FindCompanies } from '../components/FindCompanies';
 import { useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { count, formatDate, formatDateTime, leadStatus, stageText } from '../lib
 import { certification, ladderRank, pagesRead, pagesTried } from '../lib/signals';
 import { useToast, useWorkspace } from '../lib/store';
 import type { Lead, LeadStatus } from '../lib/types';
+import { Loading, TableSkeleton } from '../components/Skeleton';
 
 type SortKey = 'name' | 'stage' | 'score' | 'pages' | 'status' | 'date';
 const STAGE_ORDER: Record<string, number> = { A: 1, B: 2, C: 3, seed: 0, later: 4, public: 5, unknown: 6 };
@@ -110,7 +111,7 @@ export function Prospects() {
             }}
           >
             <Download className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-            Write emails for {importable.length} good fits
+            {loading && leads.length === 0 ? 'Write emails for good fits' : `Write emails for ${importable.length} good fits`}
           </button>
         }
       />
@@ -152,7 +153,7 @@ export function Prospects() {
               Just researched ({newCount})
             </button>
           )}
-          <span className="num ml-auto text-[12px] text-faint">{count(rows.length, 'company', 'companies')}</span>
+          <span className="num ml-auto text-[12px] text-faint">{loading && leads.length === 0 ? '' : count(rows.length, 'company', 'companies')}</span>
         </div>
 
         <div className="card overflow-hidden">
@@ -161,9 +162,9 @@ export function Prospects() {
               {error} Start it with <code className="num">python server.py</code>.
             </EmptyState>
           ) : loading && leads.length === 0 ? (
-            <div className="flex items-center justify-center gap-2 py-12 text-muted">
-              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" /> Loading prospects…
-            </div>
+            <Loading label="Loading companies">
+              <TableSkeleton />
+            </Loading>
           ) : rows.length === 0 ? (
             <EmptyState icon={Radar} title={leads.length ? 'No companies match these filters' : 'No companies researched yet'}>
               {leads.length ? 'Clear the search, the status filter or "Just researched".' : 'Paste a Monday list above, or find companies in funding news.'}

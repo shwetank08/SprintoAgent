@@ -1,9 +1,10 @@
 import { signalName } from '../lib/format';
-import { Info, Loader2 } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { PageHeader, Pill, Section } from '../components/ui';
 import { useSettings } from '../lib/api';
 import type { Settings as SettingsData } from '../lib/types';
+import { LinesSkeleton, Loading } from '../components/Skeleton';
 
 // `short` is shown on phones, where the tabs wrap as pills instead of scrolling sideways.
 const TABS = [
@@ -52,9 +53,9 @@ export function Settings() {
         {error && <p className="text-[13px] text-rose-700">{error}</p>}
         {!data ? (
           !error && (
-            <p className="flex items-center gap-2 text-muted">
-              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" /> Loading…
-            </p>
+            <Loading label="Loading rules" className="card p-4">
+              <LinesSkeleton lines={8} />
+            </Loading>
           )
         ) : tab === 'rubrics' ? (
           <Rubrics s={data} />

@@ -72,7 +72,7 @@ export function FindCompanies({ onFinished = () => {}, defaultOpen = false, from
         <span className="flex min-w-0 flex-col lg:flex-row lg:items-center lg:gap-3">
         <span className="font-medium text-ink">Find new companies</span>
         <span className="truncate text-[12px] text-faint">
-          {running ? 'A run is in progress…' : latest ? `Last run #${latest.id} · ${formatDateTime(latest.started)} · ${latest.status}` : 'No runs yet'}
+          {running ? 'A run is in progress…' : latest ? `Last run #${latest.id} · ${formatDateTime(latest.started)} · ${latest.status}` : data ? 'No runs yet' : ''}
         </span>
         </span>
         <ChevronDown className={`ml-auto size-4 text-faint ${open ? 'rotate-180' : ''}`} strokeWidth={1.5} aria-hidden="true" />

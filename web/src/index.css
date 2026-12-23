@@ -69,3 +69,17 @@
   .num { @apply font-mono tabular-nums; }
   .card { @apply rounded-xl border border-line bg-surface; }
 }
+
+/* Loading placeholders: a soft light sweeps across grey bars, the common pattern for content that is on its way. */
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+@utility shimmer {
+  background-color: var(--color-line);
+  background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.6) 50%, transparent 70%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.4s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
