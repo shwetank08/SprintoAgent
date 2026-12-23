@@ -1,4 +1,4 @@
-import { AlertTriangle, CalendarCheck, CalendarClock, Clock3, Database, Inbox, Loader2, MailCheck, RefreshCw, Send, Wrench } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, CalendarClock, Clock3, Database, Inbox, Loader2, MailCheck, RefreshCw, Send, Sparkles, Wrench } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EmptyState, PageHeader, Pill, Section } from '../components/ui';
@@ -208,6 +208,8 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
           ))}
         </ol>
 
+        {thread.status === 'escalated' && <FollowUp key={thread.id} thread={thread} recipient={recipient} onSent={onChange} />}
+
         {(thread.status === 'waiting' || thread.status === 'escalated') && (
           <form
             className="space-y-2 border-t border-line p-4"
@@ -337,5 +339,88 @@ function Rules({ data }: { data: ReturnType<typeof useThreads>['data'] }) {
         </details>
       )}
     </aside>
+  );
+}
+
+/** For a conversation handed to a person: Gemini drafts a follow-up, the person edits it and sends it. */
+function FollowUp({ thread, recipient, onSent }: { thread: Thread; recipient: string; onSent: () => void }) {
+  const toast = useToast();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState<'' | 'draft' | 'send'>('');
+  const [error, setError] = useState('');
+
+  const draft = async () => {
+    setBusy('draft');
+    setError('');
+    try {
+      const { draft } = await postJson<{ draft: string }>(`/api/threads/${thread.id}/followup-draft`, {});
+      setText(draft);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gemini could not draft a follow-up. Try again, or write one yourself.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const send = async () => {
+    if (!window.confirm(`Send this follow-up to ${recipient}?`)) return;
+    setBusy('send');
+    setError('');
+    try {
+      await postJson(`/api/threads/${thread.id}/followup`, { text });
+      setText('');
+      toast('Follow-up sent. The agent will handle the next reply again.');
+      onSent();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The follow-up was not sent.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <div className="space-y-2 border-t border-line bg-accent-soft/40 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor="followup" className="label">
+          Your follow-up
+        </label>
+        <button type="button" className="btn" disabled={busy !== ''} onClick={draft}>
+          {busy === 'draft' ? (
+            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            <Sparkles className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+          )}
+          {text ? 'Draft Again with Gemini' : 'Draft with Gemini'}
+        </button>
+      </div>
+      <textarea
+        id="followup"
+        name="followup"
+        rows={7}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Write a reply yourself, or let Gemini draft one from the conversation. Nothing is sent until you click Send."
+        className="field w-full resize-y"
+        autoComplete="off"
+      />
+      {error && (
+        <p role="alert" className="text-[12px] text-rose-700">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-primary" disabled={busy !== '' || !text.trim()} onClick={send}>
+          {busy === 'send' ? (
+            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            <Send className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+          )}
+          Send Follow-up
+        </button>
+        <span className="text-[12px] text-faint">
+          Gemini only suggests text: it never promises prices or discounts, and nothing goes out until you send it. Sending hands the conversation back to the agent.
+        </span>
+      </div>
+    </div>
   );
 }

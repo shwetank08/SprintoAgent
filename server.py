@@ -233,6 +233,13 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     agent().resume(thread_id)
                 self.send_json(200, {"thread": next(t for t in reply_agent.list_threads() if t["id"] == thread_id)})
+            elif path.startswith("/api/threads/") and path.endswith("/followup-draft"):
+                # Gemini suggests a follow-up; nothing is sent until a person sends it below.
+                self.send_json(200, {"draft": agent().draft_followup(int(path.split("/")[3]))})
+            elif path.startswith("/api/threads/") and path.endswith("/followup"):
+                thread_id = int(path.split("/")[3])
+                agent().send_followup(thread_id, str(self.read_json(65536).get("text", "")))
+                self.send_json(200, {"thread": next(t for t in reply_agent.list_threads() if t["id"] == thread_id)})
             elif path == "/api/agent/poll":
                 self.send_json(200, {"handled": agent().poll()})
             else:

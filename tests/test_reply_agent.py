@@ -458,6 +458,39 @@ class AgentTests(unittest.TestCase):
         agent.receive_reply(tid, "Nahi chahiye, please email mat karo.")
         self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "closed")
 
+    def test_gemini_drafts_a_follow_up_but_sends_nothing(self):
+        agent = self.agent({"intent": "unclear", "reason": "Not now."})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Maybe next quarter, let's see how things go.")
+        sent_before = len(self.mail.sent)
+        seen = {}
+
+        def gemini(prompt, schema):
+            seen["prompt"] = prompt
+            return {"body": "Hi Jane,\n\nUnderstood. Shall I check back in early April?\n\nBest,\nSprinto Growth"}
+        with patch.object(discovery, "gemini", gemini):
+            draft = agent.draft_followup(tid)
+        self.assertIn("early April", draft)
+        self.assertEqual(len(self.mail.sent), sent_before)             # a draft only: a person sends it
+        self.assertIn("Maybe next quarter", seen["prompt"])             # it reads the conversation
+        self.assertIn("discount", seen["prompt"])                       # and is told what never to promise
+
+    def test_a_person_sends_the_follow_up_and_the_agent_takes_over_again(self):
+        agent = self.agent({"intent": "unclear"})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Maybe next quarter.")
+        agent.send_followup(tid, "Hi Jane, shall I check back in April? Best, Sprinto Growth")
+        last = self.mail.sent[-1]
+        self.assertEqual(last["to"], reply_agent.recipient())
+        self.assertTrue(last["subject"].startswith("Re: "))
+        self.assertIn("check back in April", last["body"])
+        thread = self.rows("SELECT status, escalation FROM threads WHERE id=?", tid)[0]
+        self.assertEqual((thread["status"], thread["escalation"]), ("waiting", ""))
+        out = self.rows("SELECT body FROM messages WHERE thread_id=? AND direction='out' ORDER BY id", tid)
+        self.assertIn("check back in April", out[-1]["body"])
+        with self.assertRaises(ValueError):
+            agent.send_followup(tid, "   ")
+
     def test_a_clear_decline_still_closes(self):
         agent = self.agent({"intent": "not_interested"})
         tid = self.start(agent)

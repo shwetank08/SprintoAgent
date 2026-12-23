@@ -253,6 +253,14 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(server.poll_seconds(), 3)    # never hammer Gmail
         status, _ = self.request("POST", "/api/threads/999/reply", json.dumps({"text": "hi"}))
         self.assertEqual(status, 404)
+        with patch.object(discovery, "gemini", return_value={"body": "Hi Jane,\n\nShall we talk in April?\n\nBest,\nSprinto Growth"}):
+            status, body = self.request("POST", f"/api/threads/{thread_id}/followup-draft", "{}")
+        self.assertEqual((status, json.loads(body)["draft"].startswith("Hi Jane")), (200, True))
+        status, body = self.request("POST", f"/api/threads/{thread_id}/followup", json.dumps({"text": "Shall we talk in April?"}))
+        thread = json.loads(body)["thread"]
+        self.assertEqual((status, thread["messages"][-1]["body"]), (200, "Shall we talk in April?"))
+        status, body = self.request("POST", f"/api/threads/{thread_id}/followup", json.dumps({"text": " "}))
+        self.assertEqual(status, 400)
 
     def test_list_run_rejects_bad_websites(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}):
