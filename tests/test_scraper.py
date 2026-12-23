@@ -189,16 +189,52 @@ class ScraperTests(unittest.TestCase):
         self.assertEqual(board["security_roles"], 1)
         self.assertIn("Compliance Manager", board["text"])
 
-    def test_research_stops_when_already_certified(self):
+    def test_research_keeps_reading_after_a_certification_claim(self):
+        # Certified companies are leads too (pitched on staying compliant), so hiring and pricing still count.
         web = FakeWeb({
             "https://acme.com/": page('<a href="/trust">Trust</a><a href="/careers">Careers</a> ' + WORDS),
             "https://acme.com/trust": page("Acme is SOC 2 Type II certified. " + WORDS),
-            "https://acme.com/careers": page(WORDS),
+            "https://acme.com/careers": page('<a href="https://jobs.ashbyhq.com/acme">Jobs</a> ' + WORDS),
+            "https://api.ashbyhq.com/posting-api/job-board/acme": {"jobs": [{"title": "GRC Analyst"}]},
+            "https://acme.com/pricing": page("Enterprise plan with SAML SSO. " + WORDS),
         })
         with serve(web):
             result = s.research_company("acme.com")
         self.assertIn("SOC 2", result["certified"])
-        self.assertNotIn("https://acme.com/careers", web.calls)
+        self.assertIn("https://acme.com/careers", web.calls)
+        self.assertIn("https://acme.com/pricing", web.calls)
+        self.assertEqual(result["security_titles"], ["GRC Analyst"])
+
+    def test_job_board_is_found_by_the_company_name_when_no_link_shows_it(self):
+        web = FakeWeb({
+            "https://acme.com/": page(WORDS),
+            "https://boards-api.greenhouse.io/v1/boards/acme/jobs": {"jobs": [{"title": "Security Engineer"},
+                                                                            {"title": "Account Executive"}]},
+        })
+        with serve(web):
+            result = s.research_company("acme.com")
+        self.assertEqual(result["open_roles"], 2)
+        self.assertEqual(result["security_titles"], ["Security Engineer"])
+        board = [d for d in result["docs"] if "open roles" in d["label"]][0]
+        self.assertIn("found by its name", board["label"])
+
+    def test_a_board_with_no_roles_found_by_name_is_not_used(self):
+        web = FakeWeb({"https://acme.com/": page(WORDS),
+                       "https://api.ashbyhq.com/posting-api/job-board/acme": {"jobs": []}})
+        with serve(web):
+            result = s.research_company("acme.com")
+        self.assertIsNone(result["open_roles"])
+
+    def test_workable_and_recruitee_boards_are_read(self):
+        web = FakeWeb({
+            "https://apply.workable.com/api/v1/widget/accounts/acme": {"name": "Acme", "jobs": [{"title": "Privacy Counsel"}]},
+            "https://beta.recruitee.com/api/offers/": {"offers": [{"title": "Risk Analyst"}, {"title": "Designer"}]},
+        })
+        with serve(web):
+            workable = s.job_board(["https://apply.workable.com/acme/"])
+            recruitee = s.job_board(["https://beta.recruitee.com/o/designer"])
+        self.assertEqual((workable["board"], workable["open_roles"], workable["security_roles"]), ("Workable", 1, 1))
+        self.assertEqual((recruitee["board"], recruitee["open_roles"], recruitee["security_roles"]), ("Recruitee", 2, 1))
 
     def test_same_page_is_not_fetched_twice(self):
         # "company" is an About keyword, so /company/careers matches both Careers and About.

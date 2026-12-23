@@ -164,48 +164,73 @@ def certification(text):
     return None
 
 
+# (name, link pattern, public API, public page, titles from the API's JSON, may be tried by the company's name)
 BOARDS = [
     ("Greenhouse",
      re.compile(r"(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io/(?:embed/job_board(?:/js)?\?for=)?([A-Za-z0-9_-]+)"),
      "https://boards-api.greenhouse.io/v1/boards/{}/jobs", "https://boards.greenhouse.io/{}",
-     lambda data: [job.get("title", "") for job in data.get("jobs", [])]),
+     lambda data: [job.get("title", "") for job in data.get("jobs", [])], True),
     ("Lever",
      re.compile(r"jobs\.lever\.co/([A-Za-z0-9_-]+)"),
      "https://api.lever.co/v0/postings/{}?mode=json", "https://jobs.lever.co/{}",
-     lambda data: [job.get("text", "") for job in data] if isinstance(data, list) else []),
+     lambda data: [job.get("text", "") for job in data] if isinstance(data, list) else [], True),
     ("Ashby",
      re.compile(r"jobs\.ashbyhq\.com/([A-Za-z0-9_.-]+)"),
      "https://api.ashbyhq.com/posting-api/job-board/{}", "https://jobs.ashbyhq.com/{}",
-     lambda data: [job.get("title", "") for job in data.get("jobs", [])]),
+     lambda data: [job.get("title", "") for job in data.get("jobs", [])], True),
+    ("Workable",
+     re.compile(r"apply\.workable\.com/([A-Za-z0-9_-]+)"),
+     "https://apply.workable.com/api/v1/widget/accounts/{}", "https://apply.workable.com/{}",
+     lambda data: [job.get("title", "") for job in data.get("jobs", [])], False),
+    ("Recruitee",
+     re.compile(r"([A-Za-z0-9-]+)\.recruitee\.com"),
+     "https://{}.recruitee.com/api/offers/", "https://{}.recruitee.com",
+     lambda data: [job.get("title", "") for job in data.get("offers", [])], False),
 ]
 SECURITY_ROLE = re.compile(r"\b(compliance|security|grc|governance|audit|risk|privacy|trust)\b", re.I)
 
 
-def job_board(links):
-    """Find a Greenhouse, Lever or Ashby board in the links and read its public job API."""
+def read_board(name, api, public, titles, token, guessed=False):
+    """One board's public job API: the roles it lists, or None if it cannot be read."""
+    api_url = api.format(urllib.parse.quote(token))
+    hit = cached(api_url)
+    if hit is not None:
+        return {**hit, "cached": True}
+    try:
+        data = json.loads(http_get(api_url, {"Accept": "application/json"}, timeout=15)[2])
+        roles = [title.strip() for title in titles(data) if isinstance(title, str) and title.strip()]
+    except (OSError, ValueError, AttributeError):
+        return None
+    if guessed and not roles:
+        return None                       # an empty board under a guessed name says nothing
+    security = [role for role in roles if SECURITY_ROLE.search(role)]
+    text = f"{name} job board lists {len(roles)} open roles: " + "; ".join(roles[:60]) + "."
+    if security:
+        text += " Security, compliance or risk roles: " + "; ".join(security[:15]) + "."
+    page = {"url": public.format(token), "text": text[:PAGE_CHARS], "links": [], "method": "api",
+            "board": name, "open_roles": len(roles), "security_roles": len(security),
+            "security_titles": security[:10], "guessed": guessed}
+    remember(api_url, page)
+    return {**page, "cached": False}
+
+
+def job_board(links, name_guess=None):
+    """Find a Greenhouse, Lever, Ashby, Workable or Recruitee board in the links and read its public
+    job API. With no board linked, try the company's own name on the boards that allow it."""
     blob = " ".join(links)
-    for name, pattern, api, public, titles in BOARDS:
+    for name, pattern, api, public, titles, _ in BOARDS:
         for token in dict.fromkeys(pattern.findall(blob)):
-            if token.lower() in ("embed", "jobs", "v1"):
+            if token.lower() in ("embed", "jobs", "v1", "www", "api"):
                 continue
-            api_url = api.format(urllib.parse.quote(token))
-            hit = cached(api_url)
-            if hit is not None:
-                return {**hit, "cached": True}
-            try:
-                data = json.loads(http_get(api_url, {"Accept": "application/json"}, timeout=15)[2])
-                roles = [title.strip() for title in titles(data) if isinstance(title, str) and title.strip()]
-            except (OSError, ValueError, AttributeError):
-                continue
-            security = [role for role in roles if SECURITY_ROLE.search(role)]
-            text = f"{name} job board lists {len(roles)} open roles: " + "; ".join(roles[:60]) + "."
-            if security:
-                text += " Security, compliance or risk roles: " + "; ".join(security[:15]) + "."
-            page = {"url": public.format(token), "text": text[:PAGE_CHARS], "links": [], "method": "api",
-                    "board": name, "open_roles": len(roles), "security_roles": len(security),
-                    "security_titles": security[:10]}
-            remember(api_url, page)
-            return {**page, "cached": False}
+            board = read_board(name, api, public, titles, token)
+            if board:
+                return board
+    if name_guess:
+        for name, _, api, public, titles, guessable in BOARDS:
+            if guessable:
+                board = read_board(name, api, public, titles, name_guess, guessed=True)
+                if board:
+                    return board
     return None
 
 
@@ -238,7 +263,7 @@ def research_company(domain, warnings=None):
     """Fetch the Evidence Map pages for one company, cheapest first, within MAX_PAGES.
 
     Returns docs for scoring, a log of every fetch, the certification quote (if the
-    company is already certified, research stops there) and the open-role count.
+    company is already certified; research goes on, since it is still a lead) and the open-role count.
     """
     warnings = warnings if warnings is not None else []
     base = "https://" + domain
@@ -286,9 +311,8 @@ def _research(domain, base, result, get):
         trust = get(target, "Trust and security page")
         if trust and trust["text"]:
             break
+    # Certified companies are still leads (pitched on staying compliant), so research goes on.
     result["certified"] = certification(home["text"]) or (certification(trust["text"]) if trust else None)
-    if result["certified"]:
-        return result
 
     # 2. Stage and compliance hiring: the careers page, then its public job board.
     careers = None
@@ -296,9 +320,10 @@ def _research(domain, base, result, get):
         careers = get(target, "Careers page")
         if careers and careers["text"]:
             break
-    board = job_board(home["links"] + (careers["links"] if careers else []))
+    board = job_board(home["links"] + (careers["links"] if careers else []), name_guess=domain.split(".")[0])
     if board:
-        result["docs"].append({"label": f"{board['board']} open roles (public API)", "url": board["url"],
+        how = "public API, found by its name" if board.get("guessed") else "public API"
+        result["docs"].append({"label": f"{board['board']} open roles ({how})", "url": board["url"],
                                "text": board["text"]})
         result["log"].append({"url": board["url"], "method": "api", "cached": board["cached"],
                               "words": len(board["text"].split())})
