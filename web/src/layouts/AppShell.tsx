@@ -185,29 +185,36 @@ function TopNav() {
   );
 }
 
-/** Email and calendar connection at a glance; both open the connection settings. */
+/** Email opens the conversations, calendar opens the booked meetings; the dot shows each connection. */
 function Connections() {
   const { data } = useSettings();
   const p = data?.providers;
+  const mail = p?.mail || "Email";
   const rows = [
-    { icon: Mail, label: p?.mail || "Email", on: Boolean(p?.mail), state: p?.mail ? "Connected" : "Not connected", always: true },
+    {
+      icon: Mail,
+      to: "/replies",
+      on: Boolean(p?.mail),
+      label: `${mail}: ${p?.mail ? "connected" : "not connected"}. Open replies and conversations`,
+      always: true,
+    },
     {
       icon: CalendarDays,
-      label: "Calendar",
+      to: "/#meetings",
       on: Boolean(p?.calendar || p?.mail),
-      state: p?.calendar ? "Connected" : p?.mail ? "Invites by email" : "Not connected",
+      label: `Calendar: ${p?.calendar ? "connected" : p?.mail ? "invites sent by email" : "not connected"}. Open booked meetings`,
       always: false,
     },
   ];
   return (
     <>
-      {rows.map(({ icon: Icon, label, on, state, always }) => (
-        <NavLink
-          key={label}
-          to="/settings?tab=integrations"
+      {rows.map(({ icon: Icon, to, on, label, always }) => (
+        <Link
+          key={to}
+          to={to}
           className={`btn btn-ghost ${always ? "" : "hidden lg:inline-flex"}`}
-          aria-label={`${label}: ${state}`}
-          title={`${label}: ${state}`}
+          aria-label={label}
+          title={label}
         >
           <span className="relative">
             <Icon className="size-4" strokeWidth={1.5} aria-hidden="true" />
@@ -216,7 +223,7 @@ function Connections() {
               aria-hidden="true"
             />
           </span>
-        </NavLink>
+        </Link>
       ))}
     </>
   );

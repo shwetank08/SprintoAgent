@@ -3,7 +3,7 @@
 // tell what the agent does and what to do next.
 import { ArrowRight, Check, CircleCheck, Loader2, Paperclip, PencilLine, Search, Send, Bot, X, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { fetchJson } from '../lib/api';
 import { GLOSSARY, stageText } from '../lib/format';
 import { FindCompanies } from '../components/FindCompanies';
@@ -135,6 +135,13 @@ export function Live() {
     setCompanyId(id);
     document.getElementById('review')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  // Links such as /#meetings (the calendar icon) land on their section once the live data has loaded.
+  const { hash } = useLocation();
+  const loaded = Boolean(data);
+  useEffect(() => {
+    if (loaded && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [loaded, hash]);
 
   return (
     <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
@@ -623,7 +630,7 @@ function ActionLog({ data }: { data: LiveData }) {
 
 function Meetings({ data }: { data: LiveData }) {
   return (
-    <Card n={7} title="Meetings booked" hint="30-minute video calls on weekdays, 10:00–18:00 India time. The calendar invite and video link are emailed automatically.">
+    <Card n={7} id="meetings" title="Meetings booked" hint="30-minute video calls on weekdays, 10:00–18:00 India time. The calendar invite and video link are emailed automatically.">
       {data.meetings.length === 0 ? (
         <Empty>None yet.</Empty>
       ) : (
