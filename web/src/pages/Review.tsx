@@ -142,7 +142,7 @@ export function Review() {
   const locked = selected?.status !== 'pending';
 
   return (
-    <div className="flex h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom))] flex-col lg:h-dvh">
+    <div className="flex h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom))] flex-col lg:h-[calc(100dvh-3.5rem)]">
       <div className={detailOpenOnMobile && selected ? 'hidden md:block' : ''}>
       <PageHeader
         title="Emails to approve"

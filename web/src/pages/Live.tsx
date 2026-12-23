@@ -90,7 +90,7 @@ function Num({ n, done = false }: { n: number; done?: boolean }) {
 function Card({ n, title, hint, id, children, className = '' }: { n: number; title: ReactNode; hint: ReactNode; id?: string; children: ReactNode; className?: string }) {
   const labelId = `panel-${n}-${id ?? 'x'}`;
   return (
-    <section id={id} aria-labelledby={labelId} className={`min-w-0 scroll-mt-16 rounded-xl border border-line bg-surface p-4 sm:p-5 lg:scroll-mt-4 ${className}`}>
+    <section id={id} aria-labelledby={labelId} className={`min-w-0 scroll-mt-16 rounded-xl border border-line bg-surface p-4 sm:p-5 lg:scroll-mt-20 ${className}`}>
       <h2 id={labelId} className="mb-4 flex items-center gap-1.5 text-[16px] font-semibold text-ink">
         <span className="min-w-0">{title}</span>
         <Info>{hint}</Info>
