@@ -64,6 +64,10 @@ class IcpTests(unittest.TestCase):
         out = run("DP1-FS-06")
         self.assertEqual((out["shortlisted"], out["stage"]), (True, "C"))
 
+    def test_a_certified_company_is_never_pitched_a_first_certificate(self):
+        out = run("DP1-CT-02")
+        self.assertEqual(out["pitch"], "keep_compliant")
+
     def test_a_dropped_company_spends_no_hunter_lookup(self):
         self.assertFalse(run("DP1-MC-02")["hunter_called"])
 

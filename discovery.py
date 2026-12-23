@@ -22,7 +22,14 @@ import scoring
 import scraper
 
 ROOT = Path(__file__).resolve().parent
-DB_PATH = ROOT / "data" / "growth.sqlite3"
+
+
+def default_db_path():
+    """data/growth.sqlite3, or SQLITE_PATH (relative to the project) for a separate local rehearsal."""
+    return ROOT / (os.environ.get("SQLITE_PATH", "").strip() or "data/growth.sqlite3")
+
+
+DB_PATH = default_db_path()
 DEFAULT_MODEL = "gemini-3.5-flash-lite"   # smallest, fastest Gemini; largest free daily allowance
 SCORING_WORKERS = 4                         # companies researched and scored at the same time
 GEMINI_GAP = 4.5                            # seconds between call starts: under 15 requests a minute
@@ -484,10 +491,9 @@ def evaluate_company(name, stage, news, domain, warnings):
                 "status": status, "evidence": evidence, "signal_evidence": [],
                 "sources": [{"label": s["label"], "url": s["url"]} for s in sources], **extra}
 
-    if research["certified"]:
-        # Evidence Map short-circuit: already certified ends the assessment, before Gemini or Hunter.
-        return summary_lead("dropped", "Already certified: “" + research["certified"] + "”",
-                            certified_quote=research["certified"])
+    # Already certified is not the end: such a company is pitched on keeping its certificate (yearly
+    # re-audits, more frameworks, continuous evidence) instead of getting one. It is scored like any other.
+    certified_quote = research["certified"] or ""
     if listed:
         sources.extend(funding_news(name, domain))
     sources.extend(indexed_signals(name))
@@ -526,11 +532,9 @@ def evaluate_company(name, stage, news, domain, warnings):
     # check misses). Trusted only with a real quote that names the certification.
     certified = result.get("certified") if isinstance(result.get("certified"), dict) else {}
     cert_quote, cert_index = certified.get("quote"), certified.get("source_index")
-    if (certified.get("status") == "yes" and grounded(cert_quote, sources, cert_index)
+    if (not certified_quote and certified.get("status") == "yes" and grounded(cert_quote, sources, cert_index)
             and re.search(scraper.CERT, cert_quote, re.I)):
-        return summary_lead("dropped", "Already certified: “" + cert_quote + "”",
-                            certified_quote=cert_quote,
-                            b2b=scoring.model_facts(result, sources)["b2b"]["value"])
+        certified_quote = cert_quote
 
     funding_doc = news
     if listed:
@@ -539,13 +543,18 @@ def evaluate_company(name, stage, news, domain, warnings):
         funding_doc = sources[at] if at is not None else None
     facts = scoring.merge(scoring.code_facts(research["docs"], research, funding_doc=funding_doc),
                           scoring.model_facts(result, sources))
+    if certified_quote:                       # no certification gap to sell into
+        for name_ in ("trust_page_read", "pages_read"):
+            facts[name_] = {**(facts.get(name_) or {}), "value": False}
     points, evidence = scoring.score(facts)
     score = sum(points)
     size = result.get("size", 0)
     size = size if type(size) is int and size > 0 else 0
     summary = str(result.get("summary", ""))[:800]
     saas, b2b = facts["saas"]["value"], facts["b2b"]["value"]
-    extra = {"saas": saas, "facts": facts}
+    extra = {"saas": saas, "facts": facts, "pitch": "keep_compliant" if certified_quote else "get_certified"}
+    if certified_quote:
+        extra["certified_quote"] = certified_quote
     if listed:
         funding = result.get("funding") if isinstance(result.get("funding"), dict) else {}
         found, quote, index = funding.get("stage"), funding.get("quote"), funding.get("source_index")
@@ -575,6 +584,8 @@ def evaluate_company(name, stage, news, domain, warnings):
     elif fit == "outside":
         status = "dropped"
         summary = f"{size} employees: far outside the {low}–{high} band, so not a lead. " + summary
+    if certified_quote:
+        summary = "Already certified (keep-compliant pitch). " + summary
     contact = {}
     if (b2b and saas and scoring.band(score) == "qualify" and stage in ("A", "B", "C") and not site_unread
             and fit != "outside"):

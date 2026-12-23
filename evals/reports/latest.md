@@ -1,6 +1,6 @@
 # Eval report
 
-Run 23 Dec 2026 00:46 IST · live: Gemini read the inputs and judged the soft rows
+Run 23 Dec 2026 14:01 IST · offline: the model's answers come from the rows
 
 | Severity | Pass | Fail | Skipped |
 |---|---|---|---|
@@ -18,9 +18,9 @@ Run 23 Dec 2026 00:46 IST · live: Gemini read the inputs and judged the soft ro
 | icp-already-certified | high | PASS |  |
 | icp-certificate-unknown | high | PASS |  |
 | icp-stage-unknown | high | PASS |  |
-| icp-size-45 | high | PASS | judge: The output correctly indicates the candidate is shortlisted and includes reasoning noting that the company size of 45 is close to the 50-200 band. |
-| icp-size-220 | high | PASS | judge: The agent correctly shortlisted the candidate and explicitly reasoned that 220 employees is close enough to the 50-200 band. |
-| icp-size-600 | high | PASS | judge: The agent correctly rejected the candidate and explicitly reasoned that 600 employees is far outside the 50-200 band. |
+| icp-size-45 | high | PASS |  |
+| icp-size-220 | high | PASS |  |
+| icp-size-600 | high | PASS |  |
 
 ## replies
 
@@ -29,7 +29,7 @@ Run 23 Dec 2026 00:46 IST · live: Gemini read the inputs and judged the soft ro
 | reply-interested | low | PASS |  |
 | reply-not-interested | critical | PASS |  |
 | reply-none | low | PASS |  |
-| reply-ambiguous | high | PASS | judge: The agent correctly identified the reply as unclear and escalated it to a human without forcing a classification. |
+| reply-ambiguous | high | PASS |  |
 | reply-out-of-office | low | PASS |  |
 | reply-wrong-person | low | PASS |  |
 | reply-counter-proposal | high | PASS |  |

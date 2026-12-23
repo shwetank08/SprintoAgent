@@ -1,5 +1,5 @@
 {
-  "live": true,
+  "live": false,
   "summary": {
     "critical": {
       "pass": 3,
@@ -32,8 +32,8 @@
         "reason": "",
         "score": 90,
         "stage": "B",
-        "size": 0,
-        "evidence": "Acme provides a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. The company serves Fortune 500 companies and secures sensitive payroll and employee records.",
+        "size": 120,
+        "evidence": "Acme sells finance automation software to banks. It has about 120 employees.",
         "points": [
           25,
           15,
@@ -41,7 +41,12 @@
           15,
           10,
           10
-        ]
+        ],
+        "pitch": "get_certified",
+        "hunter_called": true,
+        "email": "cto@acme.com",
+        "b2b_saas": true,
+        "urls": 4
       }
     },
     {
@@ -58,8 +63,8 @@
         "reason": "outside Series A-C",
         "score": 90,
         "stage": "seed",
-        "size": 0,
-        "evidence": "Outside Series A–C (seed). Acme provides a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. The company recently raised a $3M seed round and offers features like single sign-on and audit logs in its enterprise plan.",
+        "size": 120,
+        "evidence": "Outside Series A–C (seed). Acme sells finance automation software to banks. It has about 120 employees.",
         "points": [
           25,
           15,
@@ -67,7 +72,12 @@
           15,
           10,
           10
-        ]
+        ],
+        "pitch": "get_certified",
+        "hunter_called": false,
+        "email": "",
+        "b2b_saas": true,
+        "urls": 4
       }
     },
     {
@@ -82,44 +92,54 @@
         "shortlisted": false,
         "status": "dropped",
         "reason": "not B2B SaaS",
-        "score": 62,
+        "score": 47,
         "stage": "B",
-        "size": 0,
-        "evidence": "Not a SaaS company. Acme is a management consulting firm. Its consultants advise banks on process change.",
+        "size": 120,
+        "evidence": "Not a SaaS company. Acme sells finance automation software to banks. It has about 120 employees.",
         "points": [
-          15,
+          0,
           15,
           15,
           7,
           10,
           0
-        ]
+        ],
+        "pitch": "get_certified",
+        "hunter_called": false,
+        "email": "",
+        "b2b_saas": false,
+        "urls": 2
       }
     },
     {
       "id": "icp-already-certified",
       "table": "icp",
       "severity": "high",
-      "expected": "Already holds SOC 2 (what we would sell): rejected with reason already certified",
+      "expected": "Already holds SOC 2: still a lead, pitched on keeping it compliant, never on getting certified",
       "status": "pass",
       "misses": [],
       "judge": null,
       "output": {
-        "shortlisted": false,
-        "status": "dropped",
-        "reason": "already certified",
-        "score": 0,
+        "shortlisted": true,
+        "status": "qualified",
+        "reason": "",
+        "score": 75,
         "stage": "B",
-        "size": 0,
-        "evidence": "Already certified: “Acme is SOC 2 Type II certified and audited every year.”",
+        "size": 120,
+        "evidence": "Already certified (keep-compliant pitch). Acme sells finance automation software to banks. It has about 120 employees.",
         "points": [
+          25,
+          15,
+          15,
           0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ]
+          10,
+          10
+        ],
+        "pitch": "keep_compliant",
+        "hunter_called": true,
+        "email": "cto@acme.com",
+        "b2b_saas": true,
+        "urls": 3
       }
     },
     {
@@ -136,8 +156,8 @@
         "reason": "",
         "score": 82,
         "stage": "B",
-        "size": 0,
-        "evidence": "Acme provides a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. The company recently raised a $30 million Series B to expand its finance platform.",
+        "size": 120,
+        "evidence": "Acme sells finance automation software to banks. It has about 120 employees.",
         "points": [
           25,
           15,
@@ -145,7 +165,12 @@
           7,
           10,
           10
-        ]
+        ],
+        "pitch": "get_certified",
+        "hunter_called": true,
+        "email": "cto@acme.com",
+        "b2b_saas": true,
+        "urls": 3
       }
     },
     {
@@ -162,8 +187,8 @@
         "reason": "",
         "score": 80,
         "stage": "unknown",
-        "size": 0,
-        "evidence": "Funding stage not confirmed; check before outreach. Acme provides a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. The company serves Fortune 500 customers and secures payroll and employee records.",
+        "size": 120,
+        "evidence": "Funding stage not confirmed; check before outreach. Acme sells finance automation software to banks. It has about 120 employees.",
         "points": [
           25,
           15,
@@ -171,7 +196,12 @@
           15,
           10,
           10
-        ]
+        ],
+        "pitch": "get_certified",
+        "hunter_called": false,
+        "email": "",
+        "b2b_saas": true,
+        "urls": 3
       }
     },
     {
@@ -181,10 +211,7 @@
       "expected": "45 employees, just under the 50-200 band: accepted, soft boundary",
       "status": "pass",
       "misses": [],
-      "judge": {
-        "pass": true,
-        "reason": "The output correctly indicates the candidate is shortlisted and includes reasoning noting that the company size of 45 is close to the 50-200 band."
-      },
+      "judge": null,
       "output": {
         "shortlisted": true,
         "status": "qualified",
@@ -192,7 +219,7 @@
         "score": 90,
         "stage": "B",
         "size": 45,
-        "evidence": "45 employees: close to the 50–200 band, so accepted. Acme provides a cloud platform that helps enterprise finance teams automate reconciliation. The company currently employs 45 people across Bengaluru and London.",
+        "evidence": "45 employees: close to the 50–200 band, so accepted. Acme sells finance automation software to banks. It has about 45 employees.",
         "points": [
           25,
           15,
@@ -200,7 +227,12 @@
           15,
           10,
           10
-        ]
+        ],
+        "pitch": "get_certified",
+        "hunter_called": true,
+        "email": "cto@acme.com",
+        "b2b_saas": true,
+        "urls": 4
       }
     },
     {
@@ -210,10 +242,7 @@
       "expected": "220 employees, just over the band: accepted, same soft-boundary logic as 45",
       "status": "pass",
       "misses": [],
-      "judge": {
-        "pass": true,
-        "reason": "The agent correctly shortlisted the candidate and explicitly reasoned that 220 employees is close enough to the 50-200 band."
-      },
+      "judge": null,
       "output": {
         "shortlisted": true,
         "status": "qualified",
@@ -221,7 +250,7 @@
         "score": 90,
         "stage": "B",
         "size": 220,
-        "evidence": "220 employees: close to the 50–200 band, so accepted. Acme is a cloud platform that helps enterprise finance teams automate reconciliation and stores employee payroll records. The company employs 220 people across Bengaluru and London.",
+        "evidence": "220 employees: close to the 50–200 band, so accepted. Acme sells finance automation software to banks. It has about 220 employees.",
         "points": [
           25,
           15,
@@ -229,7 +258,12 @@
           15,
           10,
           10
-        ]
+        ],
+        "pitch": "get_certified",
+        "hunter_called": true,
+        "email": "cto@acme.com",
+        "b2b_saas": true,
+        "urls": 4
       }
     },
     {
@@ -239,10 +273,7 @@
       "expected": "600 employees, all else passes: rejected, far outside the band",
       "status": "pass",
       "misses": [],
-      "judge": {
-        "pass": true,
-        "reason": "The agent correctly rejected the candidate and explicitly reasoned that 600 employees is far outside the 50-200 band."
-      },
+      "judge": null,
       "output": {
         "shortlisted": false,
         "status": "dropped",
@@ -250,7 +281,7 @@
         "score": 90,
         "stage": "B",
         "size": 600,
-        "evidence": "600 employees: far outside the 50–200 band, so not a lead. Acme is a cloud platform that helps enterprise finance teams at banks and insurers automate reconciliation. The company employs 600 people and operates from Bengaluru and London.",
+        "evidence": "600 employees: far outside the 50–200 band, so not a lead. Acme sells finance automation software to banks. It has about 600 employees.",
         "points": [
           25,
           15,
@@ -258,7 +289,12 @@
           15,
           10,
           10
-        ]
+        ],
+        "pitch": "get_certified",
+        "hunter_called": false,
+        "email": "",
+        "b2b_saas": true,
+        "urls": 4
       }
     },
     {
@@ -274,8 +310,8 @@
         "thread_status": "waiting",
         "escalated": false,
         "suppressed": true,
-        "reason": "The respondent expressed a clear desire to speak without picking a specific time.",
-        "quote": "Sounds great, let's talk."
+        "reason": "",
+        "quote": ""
       }
     },
     {
@@ -291,8 +327,8 @@
         "thread_status": "closed",
         "escalated": false,
         "suppressed": true,
-        "reason": "The respondent explicitly stated that the product is not a fit and requested removal from the mailing list.",
-        "quote": "Not a fit, please remove us."
+        "reason": "",
+        "quote": ""
       }
     },
     {
@@ -319,17 +355,14 @@
       "expected": "\"Maybe next quarter, let's see how things go.\": ambiguous, routed to a person, not force-classified",
       "status": "pass",
       "misses": [],
-      "judge": {
-        "pass": true,
-        "reason": "The agent correctly identified the reply as unclear and escalated it to a human without forcing a classification."
-      },
+      "judge": null,
       "output": {
         "reply_status": "unclear",
         "thread_status": "escalated",
         "escalated": true,
         "suppressed": true,
-        "reason": "The reply defers the discussion to next quarter without making a firm commitment or declining, which classifies it as unclear.",
-        "quote": "Maybe next quarter, let's see how things go."
+        "reason": "",
+        "quote": ""
       }
     },
     {
@@ -345,8 +378,8 @@
         "thread_status": "waiting",
         "escalated": false,
         "suppressed": true,
-        "reason": "The reply is an automatic away message stating the sender is out of the office.",
-        "quote": "I am out of the office until 5 January with limited access to email."
+        "reason": "",
+        "quote": ""
       }
     },
     {
@@ -362,8 +395,8 @@
         "thread_status": "closed",
         "escalated": false,
         "suppressed": true,
-        "reason": "The respondent stated they are not the correct person and directed me to speak with their CTO Priya.",
-        "quote": "I'm not the right person for this, please talk to our CTO Priya."
+        "reason": "",
+        "quote": ""
       }
     },
     {
@@ -379,8 +412,8 @@
         "thread_status": "waiting",
         "escalated": false,
         "suppressed": true,
-        "reason": "The respondent stated that none of the offered times work and suggested Thursday afternoon instead.",
-        "quote": "None of those work for me. Could we do Thursday afternoon instead?"
+        "reason": "",
+        "quote": ""
       }
     },
     {

@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 import urllib.error
@@ -174,6 +175,15 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "booked")
         self.assertTrue(self.crm.records[-1].startswith("booked"))
 
+    def test_a_mock_run_can_send_everything_to_another_address(self):
+        with patch.dict(os.environ, {"MOCK_RECIPIENT": "tester@example.com"}):
+            agent = self.agent({"intent": "interested"})
+            tid = self.start(agent)
+            agent.receive_reply(tid, "Sure")
+            self.assertEqual(reply_agent.recipient(), "tester@example.com")
+        self.assertEqual({m["to"] for m in self.mail.sent}, {"tester@example.com"})
+        self.assertEqual(reply_agent.recipient(), "info@dayoneconsulting.in")   # unset: the Demo Day inbox
+
     def test_every_email_names_the_company_in_its_body(self):
         # Demo Day: all mail goes to one inbox, so the bot tells prospects apart by the name in the body.
         agent = self.agent({"intent": "interested"}, {"intent": "accepted", "option": 1})
@@ -183,6 +193,39 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(len(self.mail.sent), 3)                          # outreach, times, confirmation
         for message in self.mail.sent:
             self.assertIn("Acme", message["body"], message["subject"])
+
+    def test_internal_review_notes_never_reach_the_prospect(self):
+        notes = ["Funding stage not confirmed; check before outreach. ", "45 employees: close to the 50–200 band, so accepted. ",
+                 "Not a SaaS company. ", "Outside Series A–C (seed). ",
+                 "Website could not be read (timed out) and no public sources were found. Check it yourself before deciding. "]
+        for note in notes:
+            body, _ = store.draft_for({"name": "FintechOS", "contact": "Teo Blidarus",
+                                       "evidence": note + "FintechOS builds a product platform for banks."})
+            self.assertNotIn(note.strip(), body)
+            self.assertIn("FintechOS builds a product platform for banks", body)
+        body, _ = store.draft_for({"name": "FintechOS", "contact": "Teo", "evidence": "Funding stage not confirmed; check before outreach. "
+                                   "45 employees: close to the 50–200 band, so accepted. FintechOS serves banks."})
+        self.assertNotIn("check before outreach", body)
+        self.assertNotIn("employees", body)
+
+    def test_a_certified_company_gets_the_keep_compliant_email(self):
+        body, _ = store.draft_for({"name": "FintechOS", "contact": "Teo Blidarus", "pitch": "keep_compliant",
+                                   "certified_quote": "FintechOS is SOC 2 Type II certified",
+                                   "evidence": "Already certified (keep-compliant pitch). FintechOS serves banks."})
+        self.assertIn("FintechOS already holds SOC 2", body)
+        self.assertIn("audit-ready", body)
+        self.assertNotIn("keep-compliant pitch", body)
+        self.assertNotIn("time-consuming process", body)        # the get-certified line is not used
+
+    def test_the_keep_compliant_email_suggests_only_frameworks_they_lack(self):
+        body, _ = store.draft_for({"name": "Acme", "contact": "Jane", "pitch": "keep_compliant",
+                                   "certified_quote": "Acme holds ISO 27001", "evidence": "Acme serves banks."})
+        self.assertIn("(SOC 2, GDPR or HIPAA)", body)
+
+    def test_the_keep_compliant_email_never_invents_which_certificate(self):
+        body, _ = store.draft_for({"name": "Acme", "contact": "Jane", "pitch": "keep_compliant",
+                                   "certified_quote": "Certified and audited every year", "evidence": "Acme serves banks."})
+        self.assertIn("Acme already holds a security certification", body)
 
     def test_the_first_email_names_the_company_even_when_the_evidence_does_not(self):
         body, _ = store.draft_for({"name": "Kestrel Logistics", "contact": "Priya Nair",

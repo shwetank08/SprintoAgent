@@ -416,6 +416,12 @@ class DiscoveryTests(unittest.TestCase):
                                               {"contact": "Priya Shah", "role": "CISO", "email": "p@acme.com"})
         return lead, find_contact
 
+    def test_a_mock_run_can_use_its_own_database_file(self):
+        with patch.dict(os.environ, {"SQLITE_PATH": "mock/run.sqlite3"}):
+            self.assertEqual(d.default_db_path(), d.ROOT / "mock" / "run.sqlite3")
+        with patch.dict(os.environ, {"SQLITE_PATH": ""}):
+            self.assertEqual(d.default_db_path(), d.ROOT / "data" / "growth.sqlite3")
+
     def test_settings_show_the_size_band(self):
         self.assertEqual(d.settings()["size_band"], {"band": [50, 200], "limits": [25, 250]})
 
@@ -534,10 +540,10 @@ class DiscoveryTests(unittest.TestCase):
         research, score = self.list_score("B", "Acme raised a $20M Series B")
         research["docs"][0]["text"] += " Trust badges: ISO 27001, GDPR ready."
         certified = {"status": "yes", "source_index": 0, "quote": "Trust badges: ISO 27001"}
-        lead, _, find_contact = self.run_list(research, {**score, "certified": certified})
-        self.assertEqual(lead["status"], "dropped")
-        self.assertIn("ISO 27001", lead["evidence"])
-        find_contact.assert_not_called()
+        lead, _, _ = self.run_list(research, {**score, "certified": certified})
+        self.assertEqual(lead["pitch"], "keep_compliant")       # still a lead, pitched on staying compliant
+        self.assertEqual(lead["certified_quote"], "Trust badges: ISO 27001")
+        self.assertEqual(lead["points"][3], 0)                  # no certification gap to sell into
 
     def test_certified_claim_needs_a_real_certification_quote(self):
         research, score = self.list_score("B", "Acme raised a $20M Series B")
@@ -600,23 +606,23 @@ class DiscoveryTests(unittest.TestCase):
             lead = d.list_pipeline(["acme.com"], [])[0]
         self.assertEqual(lead["status"], "dropped")            # a quoted seed round is a fact, not a gap
 
-    def test_certified_company_stops_before_scoring(self):
-        docs = [{"label": "Test", "url": "https://example.com/news",
-                 "text": "Acme raised a Series B round for its enterprise SaaS platform."}]
-        candidate = {"companies": [{"name": "Acme", "stage": "B", "source_index": 0,
-                                     "quote": "Acme raised a Series B round"}]}
-        research = {**NO_RESEARCH, "certified": "Acme is SOC 2 Type II certified"}
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
-             patch.object(d, "read_feed", return_value=docs), \
-             patch.object(d, "gemini", side_effect=[candidate]) as gemini, \
-             patch.object(d, "find_domain", return_value="example.com"), \
-             patch.object(d.scraper, "research_company", return_value=research), \
-             patch.object(d, "find_contact") as find_contact:
-            leads = d.live_pipeline([])
-        self.assertEqual(leads[0]["status"], "dropped")
-        self.assertIn("SOC 2", leads[0]["evidence"])
-        self.assertEqual(gemini.call_count, 1)       # only candidate extraction, no scoring call
-        find_contact.assert_not_called()
+    def test_a_certified_company_is_scored_and_pitched_on_keeping_compliant(self):
+        research, score = self.list_score("B", "Acme raised a $20M Series B")
+        research["certified"] = "Acme is SOC 2 Type II certified"
+        research["docs"].append({"label": "Trust and security page (direct)", "url": "https://acme.com/trust",
+                                 "text": "Acme is SOC 2 Type II certified."})
+        lead, gemini, _ = self.run_list(research, score, {"contact": "Priya Shah", "role": "CISO", "email": "p@acme.com"})
+        gemini.assert_called_once()                             # scored like any other company
+        self.assertNotEqual(lead["status"], "dropped")
+        self.assertEqual(lead["pitch"], "keep_compliant")
+        self.assertEqual(lead["certified_quote"], "Acme is SOC 2 Type II certified")
+        self.assertEqual(lead["points"][3], 0)
+        self.assertIn("Already certified", lead["evidence"])
+
+    def test_uncertified_companies_keep_the_get_certified_pitch(self):
+        research, score = self.list_score("B", "Acme raised a $20M Series B")
+        lead, _, _ = self.run_list(research, score)
+        self.assertEqual(lead["pitch"], "get_certified")
 
 
 if __name__ == "__main__":

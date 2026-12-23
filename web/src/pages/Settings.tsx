@@ -98,7 +98,7 @@ function Rubrics({ s }: { s: SettingsData }) {
                 ]
               : []),
             ['Funding not confirmed', 'You check it first'],
-            ['Already has a security certificate', 'Not a lead'],
+            ['Already has a security certificate', 'Still a lead, pitched on keeping it (yearly re-audits, next framework); scores 0 for the certificate gap'],
             ['Not software sold to businesses', 'Not a lead'],
           ]}
         />

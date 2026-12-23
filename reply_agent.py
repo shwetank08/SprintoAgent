@@ -6,6 +6,7 @@ the state is saved (checkpointed) in the database between replies, so a thread c
 """
 import hashlib
 import json
+import os
 import re
 import threading
 import time
@@ -32,6 +33,11 @@ MAX_ROUNDS = 3                                   # proposal rounds before a pers
 # Demo Day rule: every email and calendar invite goes to this one address, never to the real contact the
 # research found. The contact is still used for the greeting and shown in the dashboard.
 RECIPIENT = "info@dayoneconsulting.in"
+
+
+def recipient():
+    """Where every email and invite goes: the Demo Day inbox, or MOCK_RECIPIENT for a local rehearsal."""
+    return os.environ.get("MOCK_RECIPIENT", "").strip() or RECIPIENT
 INTENTS = ["interested", "counter_proposed", "accepted", "not_interested", "out_of_office", "wrong_person", "unclear"]
 
 # Decision 4: attempts per tool. Waits between attempts come from BACKOFF (1 s, then 2 s).
@@ -241,7 +247,7 @@ class ReplyAgent:
             if db.execute("SELECT 1 FROM messages WHERE sent_key=?", (key,)).fetchone():
                 return None
             row = db.execute("SELECT provider_thread_id FROM threads WHERE id=?", (thread_id,)).fetchone()
-        sent = self.mailbox.send(RECIPIENT, subject, body, key, row["provider_thread_id"], **({"invite": invite} if invite else {}))
+        sent = self.mailbox.send(recipient(), subject, body, key, row["provider_thread_id"], **({"invite": invite} if invite else {}))
         with discovery.connect() as db:
             db.execute("""INSERT INTO messages (thread_id, direction, subject, body, sent_key, provider_message_id, created)
                           VALUES (?,?,?,?,?,?,?)""", (thread_id, "out", subject, body, key, sent.get("message_id"), store.now()))
@@ -340,7 +346,7 @@ class ReplyAgent:
             if not is_free(start, busy):
                 raise SlotTaken()
             return self.calendar.create_event(
-                start, end, f"Sprinto × {state.get('company', '')}", RECIPIENT,
+                start, end, f"Sprinto × {state.get('company', '')}", recipient(),
                 f"30-minute intro call booked by the Sprinto outbound agent. Join the video call: {link}", key)
 
         try:
@@ -367,7 +373,7 @@ class ReplyAgent:
         body = (f"Hi {first},\n\nConfirmed: {label(start.isoformat())} for 30 minutes with {state.get('company', '')}. "
                 f"The calendar invite is attached.\n\nJoin the video call: {link}\n\nLooking forward to it.")
         invite = adapters.calendar_invite(start, end, f"Sprinto × {state.get('company', '')}",
-                                          getattr(self.mailbox, "address", "") or "agent@sprinto-agent", RECIPIENT, key, link)
+                                          getattr(self.mailbox, "address", "") or "agent@sprinto-agent", recipient(), key, link)
         try:
             self.call_tool(tid, "confirm_meeting", lambda: self._send(
                 tid, f"{key}:confirm", f"Re: Compliance at {state.get('company', '')}", body, invite))

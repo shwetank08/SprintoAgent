@@ -230,8 +230,6 @@ def _model_answer(case, sources):
 
 
 def _reason(lead):
-    if lead["evidence"].startswith("Already certified"):
-        return "already certified"
     if lead["stage"] in ("seed", "later", "public"):
         return "outside Series A-C"
     if lead.get("saas") is False or lead.get("b2b") is False:
@@ -275,7 +273,7 @@ def run_icp(case, live):
         raise RuntimeError("; ".join(warnings) or "no lead returned")
     return {"shortlisted": lead["status"] != "dropped", "status": lead["status"], "reason": _reason(lead),
             "score": lead["score"], "stage": lead["stage"], "size": lead.get("size", 0), "evidence": lead["evidence"],
-            "points": lead["points"], "hunter_called": hunter.called, "email": lead.get("email", ""),
+            "points": lead["points"], "pitch": lead.get("pitch", ""), "hunter_called": hunter.called, "email": lead.get("email", ""),
             "b2b_saas": bool(lead.get("b2b", True) and lead.get("saas", True)),
             "urls": len({f.get("url") for f in (lead.get("facts") or {}).values() if isinstance(f, dict) and f.get("url")})}
 

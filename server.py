@@ -137,14 +137,14 @@ class Handler(BaseHTTPRequestHandler):
             data["providers"].update(gmail=connected["gmail"], calendar=connected["calendar"],
                                      mail=connected["mail"], mail_address=connected["mail_address"],
                                      crm=connected["crm"])
-            data["recipient"] = reply_agent.RECIPIENT
+            data["recipient"] = reply_agent.recipient()
             self.send_json(200, data)
             return
         if url.path == "/api/live":                         # everything the Live page shows, polled every few seconds
             check_mail_if_due()                             # on Vercel this refresh is what notices new replies
             connected = adapters.status()
             self.send_json(200, {"workspace": store.get_workspace(), "threads": reply_agent.list_threads(),
-                                 **reply_agent.live_summary(), "recipient": reply_agent.RECIPIENT,
+                                 **reply_agent.live_summary(), "recipient": reply_agent.recipient(),
                                  "operator": os.environ.get("OPERATOR_NAME", "").strip(),
                                  "providers": {"mail": connected["mail"], "mail_address": connected["mail_address"],
                                                "calendar": connected["calendar"], "crm": connected["crm"]}})
@@ -154,7 +154,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if url.path == "/api/threads":
             self.send_json(200, {"threads": reply_agent.list_threads(), "providers": adapters.status(),
-                                 "recipient": reply_agent.RECIPIENT,
+                                 "recipient": reply_agent.recipient(),
                                  "rules": {"meeting_minutes": 30, "hours": "10:00–18:00 IST", "days": "Monday–Friday",
                                            "gap_minutes": 30, "max_rounds": reply_agent.MAX_ROUNDS,
                                            "retries": reply_agent.RETRY_TABLE}})

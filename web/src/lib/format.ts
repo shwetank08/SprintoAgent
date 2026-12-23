@@ -54,7 +54,7 @@ export const GLOSSARY = {
   stage:
     'How far a startup has grown, by its funding round. Seed is the earliest; Series A, B and C are growing companies, which is who Sprinto sells to.',
   certificate:
-    'SOC 2 and ISO 27001 are security certificates. Big customers ask for them before they buy, and Sprinto helps companies get one. A company that already has one is not a lead.',
+    'SOC 2 and ISO 27001 are security certificates. Big customers ask for them before they buy, and Sprinto helps companies get one. A company that already has one is pitched on keeping it: yearly re-audits and adding the next framework.',
   contact: 'The person the email is written for: the most senior person likely to own security, found with Hunter.io.',
   disagreement: 'How much you changed the AI’s draft before sending: 0 means sent as written, 1 means rejected. It should go down as the AI learns from you.',
 } as const;

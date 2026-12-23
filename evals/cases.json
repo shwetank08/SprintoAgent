@@ -100,10 +100,10 @@
   "id": "icp-already-certified",
   "table": "icp",
   "severity": "high",
-  "expected": "Already holds SOC 2 (what we would sell): rejected with reason already certified",
+  "expected": "Already holds SOC 2: still a lead, pitched on keeping it compliant, never on getting certified",
   "expect": {
-   "shortlisted": false,
-   "reason": "already certified"
+   "shortlisted": true,
+   "pitch": "keep_compliant"
   },
   "input": {
    "name": "Acme",

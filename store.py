@@ -212,16 +212,55 @@ def _reverse(text):
     return [-ord(ch) for ch in text]   # newest first on ties
 
 
+# Notes discovery adds to the front of a summary for the reviewer. They are never written to a prospect.
+INTERNAL_NOTE = re.compile(
+    r"^\s*(Funding stage not confirmed; check before outreach\.|Not a SaaS company\.|Outside Series A.C \([^)]*\)\.|"
+    r"\d+ employees: (close to|far outside) the [^.]*\.|Already certified \(keep-compliant pitch\)\.|Already certified:[^.]*\.?|"
+    r"Website could not be read[^.]*\.(\s*Check it yourself before deciding\.)?)\s*")
+
+
+def prospect_fact(evidence):
+    """The evidence summary without the reviewer notes at its start."""
+    text = evidence or ""
+    while True:
+        cleaned = INTERNAL_NOTE.sub("", text, count=1)
+        if cleaned == text:
+            return text.strip()
+        text = cleaned
+
+
+def certificate_named(quote):
+    """SOC 2 and/or ISO 27001 as the quote names them; never a certificate the quote does not name."""
+    found = [label for label, pattern in (("SOC 2", r"soc\s?(2|ii)"), ("ISO 27001", r"iso(\s?/\s?iec)?\s?27001"))
+             if re.search(pattern, quote or "", re.I)]
+    return " and ".join(found) or "a security certification"
+
+
+def keep_compliant_email(company, name, fact, ask):
+    """For a company that already holds a certificate: the pitch is keeping it, not getting it."""
+    company_name = company.get("name") or "your team"
+    certificate = certificate_named(company.get("certified_quote"))
+    detail = f" {fact}." if fact else ""
+    others = [f for f in ("SOC 2", "ISO 27001", "GDPR", "HIPAA") if f not in certificate]
+    nxt = ", ".join(others[:-1]) + " or " + others[-1]
+    return (f"Hi {name},\n\nI saw {company_name} already holds {certificate}.{detail} Keeping it audit-ready every "
+            f"year, and adding the next framework ({nxt}) without another scramble, is "
+            "usually where the work piles up.\n\nSprinto keeps the evidence collecting itself between audits. "
+            f"{ask}\n\nBest,\nSprinto Growth")
+
+
 def draft_for(company, reviews=()):
     guides = related_corrections(company, reviews)
     guidance = " ".join(r["reason"].lower() for r in guides)
-    fact = (company.get("evidence") or "").rstrip(".")
+    fact = prospect_fact(company.get("evidence")).rstrip(".")
     company_name = company.get("name") or "your team"   # Demo Day: one shared inbox, so the body names the company
     opening = (f"{company_name}\u2019s recent signal stood out: {fact}." if "opening" in guidance or "hook" in guidance
                else f"I noticed this about {company_name}: {fact}.")
     ask = ("Open to a 15-minute conversation?" if "short" in guidance or "cta" in guidance
            else "Would a short conversation about your current approach be useful?")
     name = (company.get("contact") or "").split(" ")[0] or "there"
+    if company.get("pitch") == "keep_compliant":
+        return keep_compliant_email(company, name, fact, ask), [r["id"] for r in guides]
     body = (f"Hi {name},\n\n{opening} That can make gathering audit evidence a time-consuming process.\n\n"
             f"Sprinto helps SaaS teams organize compliance workflows. {ask}\n\nBest,\nSprinto Growth")
     return body, [r["id"] for r in guides]

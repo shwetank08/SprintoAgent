@@ -13,7 +13,7 @@ export const wordsRead = (l: Pick<Lead, 'research_log'>) =>
 /** Certification status from real evidence only. GDPR is not checked by the pipeline, so it is never shown. */
 export function certification(l: Lead): { label: string; tone: 'emerald' | 'amber' | 'rose' | 'zinc'; detail: string } {
   if (l.certified_quote || /^Already certified/i.test(l.evidence)) {
-    return { label: 'Already certified', tone: 'rose', detail: l.certified_quote || l.evidence };
+    return { label: 'Already certified: pitch keeping it', tone: 'amber', detail: l.certified_quote || l.evidence };
   }
   const gap = l.points?.[3] ?? 0;
   if (gap >= 15) return { label: 'None (checked)', tone: 'emerald', detail: 'Its security page was read and claims no certificate.' };

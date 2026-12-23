@@ -113,9 +113,9 @@ class RunnerTests(unittest.TestCase):
     def case(self, case_id):
         return next(c for c in harness.load_cases() if c["id"] == case_id)
 
-    def test_already_certified_company_is_rejected_before_scoring(self):
+    def test_already_certified_company_is_pitched_on_keeping_compliant(self):
         out = harness.RUNNERS["icp"](self.case("icp-already-certified"), live=False)
-        self.assertEqual((out["shortlisted"], out["reason"]), (False, "already certified"))
+        self.assertEqual((out["shortlisted"], out["pitch"]), (True, "keep_compliant"))
 
     def test_row_pages_are_labelled_the_way_the_scraper_labels_them(self):
         out = harness.RUNNERS["icp"](self.case("icp-strong-fit"), live=False)
