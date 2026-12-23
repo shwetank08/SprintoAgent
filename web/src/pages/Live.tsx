@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Link } from 'react-router-dom';
 import { fetchJson } from '../lib/api';
 import { GLOSSARY, stageText } from '../lib/format';
+import { FindCompanies } from '../components/FindCompanies';
 import { Info } from '../components/ui';
 import { useWorkspace } from '../lib/store';
 import type { Company, LiveData, ReplyIntent, Thread, ThreadMessage } from '../lib/types';
@@ -163,6 +164,9 @@ export function Live() {
         <>
           <Steps data={data} fits={fits.length} pending={pending.length} />
           <NextStep data={data} fits={fits.length} next={toReview} threads={threads} />
+          <div id="find" className="scroll-mt-16 lg:scroll-mt-20">
+            <FindCompanies fromHome defaultOpen={fits.length < MIN_FITS} />
+          </div>
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <Companies fits={fits} threads={threads} selected={toReview?.id} onSelect={select} recipient={data.recipient} />
