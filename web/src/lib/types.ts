@@ -114,6 +114,7 @@ export type CompanyStatus = 'pending' | 'flagged' | 'dropped' | 'sent' | 'reject
 
 export interface Company extends Omit<Lead, 'status' | 'id'> {
   id: number;
+  leadId?: number | null;   // the research record it was imported from: opens "why it was chosen"
   status: CompanyStatus;
   contact: string;
   role: string;

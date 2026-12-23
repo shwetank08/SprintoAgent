@@ -194,6 +194,17 @@ class AgentTests(unittest.TestCase):
         for message in self.mail.sent:
             self.assertIn("Acme", message["body"], message["subject"])
 
+    def test_a_workspace_company_names_the_research_it_came_from(self):
+        with discovery.connect() as db:
+            db.execute("INSERT INTO runs(started,mode,trigger,status) VALUES('2026-12-23','list','manual','completed')")
+            run = db.execute("SELECT MAX(id) FROM runs").fetchone()[0]
+            db.execute("INSERT INTO leads(run_id,domain,payload) VALUES(?,?,?)", (run, "beta.com", "{}"))
+            lead_id = db.execute("SELECT MAX(id) FROM leads").fetchone()[0]
+        store.import_leads([{"id": lead_id, "name": "Beta", "domain": "beta.com", "stage": "A", "status": "qualified",
+                             "points": [0] * 6, "score": 70, "evidence": "Beta sells to banks.", "contact": "Bo"}])
+        beta = [c for c in store.get_workspace()["companies"] if c["name"] == "Beta"][0]
+        self.assertEqual(beta["leadId"], lead_id)
+
     def test_internal_review_notes_never_reach_the_prospect(self):
         notes = ["Funding stage not confirmed; check before outreach. ", "45 employees: close to the 50–200 band, so accepted. ",
                  "Not a SaaS company. ", "Outside Series A–C (seed). ",

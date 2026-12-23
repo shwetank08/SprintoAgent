@@ -1,10 +1,10 @@
-import { ArrowDownUp, Building2, Download, Loader2, Radar, Search } from 'lucide-react';
+import { ArrowDownUp, Building2, Download, Loader2, Radar, Search, Sparkles } from 'lucide-react';
 import { FindCompanies } from '../components/FindCompanies';
 import { useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState, PageHeader, Pill, ScoreBar } from '../components/ui';
 import { latestPerCompany, useLeads, useSettings } from '../lib/api';
-import { count, formatDate, leadStatus, stageText } from '../lib/format';
+import { count, formatDate, formatDateTime, leadStatus, stageText } from '../lib/format';
 import { certification, ladderRank, pagesRead, pagesTried } from '../lib/signals';
 import { useToast, useWorkspace } from '../lib/store';
 import type { Lead, LeadStatus } from '../lib/types';
@@ -22,6 +22,7 @@ export function Prospects() {
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
   const status = params.get('status') ?? 'all';
+  const onlyNew = params.get('new') === '1';
   const sort = (params.get('sort') as SortKey) ?? 'score';
   const desc = params.get('dir') !== 'asc';
   const maxPages = settings?.scraper.max_pages ?? 6;
@@ -34,11 +35,18 @@ export function Prospects() {
     setParams(next, { replace: true });
   };
 
+  // The newest search: its companies go first with a "New" badge, and can be shown on their own.
+  const latestRun = leads.reduce((max, l) => Math.max(max, l.run_id ?? 0), 0);
+  const isNew = (l: Lead) => latestRun > 0 && l.run_id === latestRun;
+  const latestStarted = leads.find((l) => l.run_id === latestRun)?.run_started;
+  const newCount = latestPerCompany(leads).filter(isNew).length;
+
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = latestPerCompany(leads).filter(
       (l) =>
         (status === 'all' || l.status === status) &&
+        (!onlyNew || l.run_id === latestRun) &&
         (!q || [l.name, l.domain, l.contact, l.role, l.evidence].some((v) => v?.toLowerCase().includes(q))),
     );
     const value = (l: Lead): string | number =>
@@ -49,12 +57,14 @@ export function Prospects() {
       : sort === 'date' ? (l.run_started ?? '')
       : l.score;
     return list.sort((a, b) => {
+      const fresh = Number(b.run_id === latestRun) - Number(a.run_id === latestRun);
+      if (fresh) return fresh;                          // the latest search first, whatever the sort
       const x = value(a);
       const y = value(b);
       const order = x < y ? -1 : x > y ? 1 : 0;
       return desc ? -order : order;
     });
-  }, [leads, query, status, sort, desc]);
+  }, [leads, query, status, sort, desc, onlyNew, latestRun]);
 
   const importable = latestPerCompany(leads).filter((l) => l.status === 'qualified' && !isImported(l));
 
@@ -128,6 +138,20 @@ export function Prospects() {
               </option>
             ))}
           </select>
+          {newCount > 0 && (
+            <button
+              type="button"
+              aria-pressed={onlyNew}
+              onClick={() => setParam('new', onlyNew ? '' : '1', '')}
+              title={latestStarted ? `Companies from the latest search, ${formatDateTime(latestStarted)}` : undefined}
+              className={`interactive inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium ${
+                onlyNew ? 'border-accent bg-accent text-white' : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
+              }`}
+            >
+              <Sparkles className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+              Just researched ({newCount})
+            </button>
+          )}
           <span className="num ml-auto text-[12px] text-faint">{count(rows.length, 'company', 'companies')}</span>
         </div>
 
@@ -142,7 +166,7 @@ export function Prospects() {
             </div>
           ) : rows.length === 0 ? (
             <EmptyState icon={Radar} title={leads.length ? 'No companies match these filters' : 'No companies researched yet'}>
-              {leads.length ? 'Clear the search or status filter.' : 'Paste a Monday list above, or find companies in funding news.'}
+              {leads.length ? 'Clear the search, the status filter or "Just researched".' : 'Paste a Monday list above, or find companies in funding news.'}
             </EmptyState>
           ) : (
             <>
@@ -154,7 +178,10 @@ export function Prospects() {
                     <Link to={`/prospects/${l.id}`} className="interactive block px-4 py-3 active:bg-ink/4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="truncate font-medium text-ink">{l.name}</div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate font-medium text-ink">{l.name}</span>
+                            {isNew(l) && <NewBadge when={l.run_started} />}
+                          </div>
                           <div className="num truncate text-[12px] text-faint">{l.domain || 'domain unknown'}</div>
                         </div>
                         <ScoreBar score={l.score} compact />
@@ -205,6 +232,7 @@ export function Prospects() {
                           <Link to={`/prospects/${l.id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-ink hover:text-accent">
                             {l.name}
                           </Link>
+                          {isNew(l) && <NewBadge when={l.run_started} />}
                           <div className="num truncate text-[11px] text-faint">{l.domain || 'domain unknown'}</div>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap text-muted">{stageText(l.stage)}</td>
@@ -252,5 +280,17 @@ export function Prospects() {
         </p>
       </div>
     </>
+  );
+}
+
+/** Marks a company from the latest search. */
+function NewBadge({ when }: { when?: string }) {
+  return (
+    <span
+      className="ml-1.5 inline-flex shrink-0 items-center rounded-full bg-accent-soft px-1.5 text-[10px] leading-4 font-semibold tracking-wide text-accent uppercase"
+      title={when ? `Researched in the latest search, ${formatDateTime(when)}` : 'Researched in the latest search'}
+    >
+      New
+    </span>
   );
 }

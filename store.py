@@ -291,7 +291,7 @@ def get_workspace():
         research = json.loads(row["research"] or "{}")
         companies.append({
             **research,
-            "id": row["id"], "name": row["name"], "domain": row["domain"], "stage": row["stage"],
+            "id": row["id"], "leadId": row["lead_id"], "name": row["name"], "domain": row["domain"], "stage": row["stage"],
             "segment": row["segment"], "size": row["size"], "status": row["status"],
             "contact": row["contact"] or "", "role": row["role"] or "", "email": row["email"] or "",
             "contact_source": row["contact_source"], "contact_confidence": row["contact_confidence"],

@@ -301,6 +301,10 @@ function sourcesOf(c: Company) {
   return list.slice(0, 3).map((s) => ({ ...s, label: s.label.replace(/\s*\(.*\)\s*$/, '') }));
 }
 
+/** The company's research page: score per signal, the quote behind each point, and the pages read. */
+const whyChosen = (c: Company) =>
+  c.leadId ? `/prospects/${c.leadId}?from=home` : `/prospects/find?site=${encodeURIComponent(c.domain || c.name)}&from=home`;
+
 function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Company[]; threads: Thread[]; selected?: number; onSelect: (id: number) => void; recipient: string }) {
   return (
     <Card
@@ -331,22 +335,31 @@ function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Com
                   className={`grid gap-2 border-b border-line py-3 last:border-b-0 md:grid-cols-[140px_minmax(0,1fr)_190px] md:gap-4 ${active ? '-mx-2 rounded-lg bg-accent-soft px-2' : ''}`}
                 >
                   <div role="cell" className="flex flex-wrap items-center gap-x-2 gap-y-1 md:block">
-                    {c.status === 'pending' ? (
-                      <button type="button" onClick={() => onSelect(c.id)} className="text-left font-semibold text-ink underline decoration-line-strong underline-offset-2 hover:decoration-accent" aria-pressed={active}>
-                        {c.name}
-                      </button>
-                    ) : (
-                      <span className="font-semibold text-ink">{c.name}</span>
-                    )}
+                    <Link
+                      to={whyChosen(c)}
+                      className="font-semibold text-ink underline decoration-line-strong underline-offset-2 hover:decoration-accent"
+                      title={`Why ${c.name} was chosen: score breakdown, quotes and pages read`}
+                    >
+                      {c.name}
+                    </Link>
                     <span className="num block text-[12px] text-faint" title="Fit score out of 100 and funding stage">
                       Fit {c.score}/100 · {stageText(c.stage)}
                     </span>
                     <span className="md:mt-1.5 md:block">
                       {sent ? <Tag tone="green">Email sent</Tag> : c.status === 'rejected' ? <Tag tone="rose">Rejected</Tag> : <Tag tone="amber">Waiting for review</Tag>}
                     </span>
+                    {c.status === 'pending' && (
+                      <button type="button" onClick={() => onSelect(c.id)} aria-pressed={active} className="text-[12px] font-medium text-accent hover:underline md:mt-1.5 md:block">
+                        Review email
+                      </button>
+                    )}
                   </div>
                   <div role="cell" className="text-muted">
                     <span className="line-clamp-2 text-ink">{c.evidence}</span>{' '}
+                    <Link to={whyChosen(c)} className="mr-1 inline-flex items-center gap-0.5 font-medium text-accent hover:underline">
+                      Why it was chosen <ArrowRight className="size-3" strokeWidth={1.5} aria-hidden="true" />
+                    </Link>
+                    {sourcesOf(c).length > 0 && <span className="text-faint">· Sources: </span>}
                     {sourcesOf(c).map((s, i) => (
                       <span key={s.url}>
                         {i > 0 && ', '}

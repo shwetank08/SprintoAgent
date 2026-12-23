@@ -43,3 +43,13 @@ createRoot(document.getElementById('root')!).render(
     </ToastProvider>
   </StrictMode>,
 );
+
+// After a deploy, an open tab still points at the old script files, which no longer exist: reload once to
+// pick up the new ones (sessionStorage stops a reload loop if the files are really missing).
+window.addEventListener('vite:preloadError', (event) => {
+  if (sessionStorage.getItem('reloaded-for-deploy')) return;
+  sessionStorage.setItem('reloaded-for-deploy', '1');
+  event.preventDefault();
+  window.location.reload();
+});
+window.addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('reloaded-for-deploy'), 10000));

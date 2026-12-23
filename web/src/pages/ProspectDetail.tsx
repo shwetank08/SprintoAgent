@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { methodTone, ReadBy } from '../components/EvidencePanel';
 import { EmptyState, ExternalLink, Info, Pill, ScoreBar, Section } from '../components/ui';
-import { approveFit, useLeads, usePage, useSettings } from '../lib/api';
+import { approveFit, latestPerCompany, useLeads, usePage, useSettings } from '../lib/api';
 import { fetchLabels, formatDateTime, formatNumber, GLOSSARY, leadStatus, pathOf, READ_METHODS, signalName, stageText } from '../lib/format';
 import { certification, ladderRank, pagesRead, pagesTried, stageConfirmed, wordsRead } from '../lib/signals';
 import { useToast, useWorkspace } from '../lib/store';
@@ -14,8 +14,17 @@ export function ProspectDetail() {
   const { leads, loading, error, reload } = useLeads();
   const [approving, setApproving] = useState(false);
   const { data: settings } = useSettings();
-  const lead = leads.find((l) => l.id === Number(id));
-  const { importLeads, isImported } = useWorkspace();
+  // An id from the Companies table, or a website from Home when the research record is not known.
+  const { ws, importLeads, isImported } = useWorkspace();
+  const query = new URLSearchParams(location.search);
+  const site = query.get('site');                      // /prospects/find?site=acme.com, from Home
+  const fromHome = query.get('from') === 'home';
+  const saved = site ? ws.companies.find((c) => (c.domain || c.name) === site) : undefined;
+  // The research record by id or website; failing that, the copy saved with the company when it was imported.
+  const lead: Lead | undefined =
+    leads.find((l) => l.id === Number(id)) ??
+    (site ? latestPerCompany(leads).find((l) => (l.domain || l.name) === site) : undefined) ??
+    (saved ? ({ ...saved, id: saved.leadId ?? 0, status: 'qualified' } as Lead) : undefined);
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -39,8 +48,8 @@ export function ProspectDetail() {
   return (
     <>
       <header className="border-b border-line px-4 py-4 sm:px-5 lg:px-8">
-        <Link to="/prospects" className="interactive -ml-1 inline-flex min-h-10 items-center gap-1 px-1 text-[13px] text-faint hover:text-muted lg:min-h-0 lg:text-[12px]">
-          <ArrowLeft className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> Companies
+        <Link to={fromHome ? '/' : '/prospects'} className="interactive -ml-1 inline-flex min-h-10 items-center gap-1 px-1 text-[13px] text-faint hover:text-muted lg:min-h-0 lg:text-[12px]">
+          <ArrowLeft className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> {fromHome ? 'Home' : 'Companies'}
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-2.5">
           <h1 className="text-[20px] font-semibold text-ink lg:text-[17px]">{lead.name}</h1>
