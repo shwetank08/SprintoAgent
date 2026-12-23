@@ -131,7 +131,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 lg:inset-x-auto lg:right-4 lg:bottom-4 lg:max-w-sm"
       >
         {toast && (
-          <div key={toast.id} className="pointer-events-auto rounded-md border border-line-strong bg-surface-2 px-3.5 py-2.5 text-[13px] text-ink shadow-lg shadow-black/40">
+          <div key={toast.id} className="pointer-events-auto rounded-md border border-line-strong bg-surface-2 px-3.5 py-2.5 text-[14px] text-ink shadow-lg shadow-black/40">
             {toast.message}
           </div>
         )}

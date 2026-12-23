@@ -71,7 +71,7 @@ export function FindCompanies({ onFinished = () => {}, defaultOpen = false, from
         )}
         <span className="flex min-w-0 flex-col lg:flex-row lg:items-center lg:gap-3">
         <span className="font-medium text-ink">Find new companies</span>
-        <span className="truncate text-[12px] text-faint">
+        <span className="truncate text-[13px] text-faint">
           {running ? 'A run is in progress…' : latest ? `Last run #${latest.id} · ${formatDateTime(latest.started)} · ${latest.status}` : data ? 'No runs yet' : ''}
         </span>
         </span>
@@ -84,7 +84,7 @@ export function FindCompanies({ onFinished = () => {}, defaultOpen = false, from
               <label htmlFor="monday-list" className="label">
                 Monday list
               </label>
-              <span className="num text-[12px] text-faint">{count(listSize(text), 'website')}</span>
+              <span className="num text-[13px] text-faint">{count(listSize(text), 'website')}</span>
             </div>
             <textarea
               id="monday-list"
@@ -94,7 +94,7 @@ export function FindCompanies({ onFinished = () => {}, defaultOpen = false, from
               spellCheck={false}
               autoComplete="off"
               placeholder={'acme.com\nhttps://www.example.io\n…'}
-              className="field num resize-y lg:text-[12.5px]"
+              className="field num resize-y lg:text-[13.5px]"
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button type="button" className="btn btn-primary" disabled={!canRun} onClick={() => run('list')}>
@@ -103,10 +103,10 @@ export function FindCompanies({ onFinished = () => {}, defaultOpen = false, from
               <button type="button" className="btn" disabled={!canRun} onClick={() => run('live')}>
                 Find From Funding News
               </button>
-              <span className="text-[12px] text-faint">Up to {25} websites. Hunter is used only for confirmed Series A–C fits.</span>
+              <span className="text-[13px] text-faint">Up to {25} websites. Hunter is used only for confirmed Series A–C fits.</span>
             </div>
             {fromHome && (
-              <p className="mt-2 text-[12px] text-muted">
+              <p className="mt-2 text-[13px] text-muted">
                 New companies appear on the{' '}
                 <Link to="/prospects" className="font-medium text-accent underline-offset-2 hover:underline">
                   Companies page
@@ -114,9 +114,9 @@ export function FindCompanies({ onFinished = () => {}, defaultOpen = false, from
                 , where you approve close fits (40–69) and write their emails.
               </p>
             )}
-            {!data?.config.gemini && data && <p className="mt-2 text-[12px] text-amber-800">Add GEMINI_API_KEY to .env and restart the server to run discovery.</p>}
+            {!data?.config.gemini && data && <p className="mt-2 text-[13px] text-amber-800">Add GEMINI_API_KEY to .env and restart the server to run discovery.</p>}
             {error && (
-              <p role="alert" className="mt-2 text-[12px] text-rose-700">
+              <p role="alert" className="mt-2 text-[13px] text-rose-700">
                 {error}
               </p>
             )}
@@ -139,7 +139,7 @@ export function FindCompanies({ onFinished = () => {}, defaultOpen = false, from
               ))}
             </select>
             {current && (
-              <div className="mt-2 rounded-md border border-line bg-base px-3 py-2 text-[12px] text-muted">
+              <div className="mt-2 rounded-md border border-line bg-base px-3 py-2 text-[13px] text-muted">
                 <div>
                   Run #{current.id} · {current.status} · {current.trigger}
                 </div>

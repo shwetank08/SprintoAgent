@@ -74,7 +74,7 @@ function useLive() {
 
 function Tag({ tone, children, title }: { tone: Tone; children: ReactNode; title?: string }) {
   return (
-    <span title={title} className={`inline-flex h-6 shrink-0 items-center rounded-md px-2 text-[12px] font-semibold whitespace-nowrap ring-1 ring-inset ${TONES[tone]}`}>
+    <span title={title} className={`inline-flex h-6 shrink-0 items-center rounded-md px-2 text-[13px] font-semibold whitespace-nowrap ring-1 ring-inset ${TONES[tone]}`}>
       {children}
     </span>
   );
@@ -82,7 +82,7 @@ function Tag({ tone, children, title }: { tone: Tone; children: ReactNode; title
 
 function Num({ n, done = false }: { n: number; done?: boolean }) {
   return (
-    <span className={`grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-semibold ${done ? 'bg-emerald-600 text-white' : 'bg-accent text-white'}`} aria-hidden="true">
+    <span className={`grid size-7 shrink-0 place-items-center rounded-full text-[14px] font-semibold ${done ? 'bg-emerald-600 text-white' : 'bg-accent text-white'}`} aria-hidden="true">
       {done ? <Check className="size-4" strokeWidth={2.5} /> : n}
     </span>
   );
@@ -103,11 +103,11 @@ function Card({ n, title, hint, id, children, className = '' }: { n: number; tit
 }
 
 function Label({ children }: { children: ReactNode }) {
-  return <p className="text-[12px] font-medium text-faint">{children}</p>;
+  return <p className="text-[13px] font-medium text-faint">{children}</p>;
 }
 
 function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-lg border border-dashed border-line-strong bg-surface-2 px-4 py-6 text-center text-[13px] text-muted">{children}</p>;
+  return <p className="rounded-lg border border-dashed border-line-strong bg-surface-2 px-4 py-6 text-center text-[14px] text-muted">{children}</p>;
 }
 
 function threadTag(t: Thread): { label: string; tone: Tone } {
@@ -146,21 +146,54 @@ export function Live() {
 
   return (
     <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 max-w-3xl">
-          <h1 className="text-[22px] font-semibold tracking-tight sm:text-[26px]">Sprinto outreach agent</h1>
-          <p className="mt-1.5 text-[15px] leading-6 text-muted">
-            Finds companies that will soon need a security certificate, writes each one an email for you to approve, then answers the replies and books meetings by itself.
-            <Info>{GLOSSARY.certificate}</Info>
-          </p>
-          <p className="mt-2 text-[13px] text-faint">
-            All emails go to the Demo Day test inbox: <strong className="font-semibold text-muted">{data?.recipient ?? 'info@dayoneconsulting.in'}</strong>
-          </p>
+      <header className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-accent-soft px-5 py-6 sm:px-7 sm:py-7">
+        {/* A soft gold glow in the corner: decoration only. */}
+        <div className="pointer-events-none absolute -top-24 -right-20 size-72 rounded-full bg-accent/10 blur-3xl" aria-hidden="true" />
+        <div className="relative flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <div className="min-w-0 max-w-3xl">
+            <p className="flex items-center gap-2 text-[12px] font-semibold tracking-[0.08em] text-accent uppercase">
+              <span className="grid size-6 place-items-center rounded-md bg-accent text-white">
+                <Bot className="size-3.5" strokeWidth={2} aria-hidden="true" />
+              </span>
+              AI sales agent for Sprinto
+            </p>
+            <h1 className="mt-3 text-[28px] leading-[1.15] font-semibold tracking-[-0.02em] text-ink sm:text-[34px]">
+              Sprinto Outbound Agent
+            </h1>
+            <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-muted sm:text-[17px]">
+              Finds software companies that will soon need a security certificate, shows the proof from their own
+              websites, and books a meeting with them. You approve every first email.
+              <Info>{GLOSSARY.certificate}</Info>
+            </p>
+          </div>
+          <span
+            role="status"
+            className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-[14px] font-medium text-muted shadow-sm"
+            title="This page refreshes itself every 2 seconds"
+          >
+            <span className="relative flex size-2.5" aria-hidden="true">
+              {!offline && <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden" />}
+              <span className={`relative inline-flex size-2.5 rounded-full ${offline ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+            </span>
+            {offline ? 'Reconnecting…' : 'Live'}
+          </span>
         </div>
-        <span role="status" className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-[13px] text-muted" title="This page refreshes itself every 2 seconds">
-          <span className={`size-2 rounded-full ${offline ? 'bg-amber-500' : 'animate-pulse bg-emerald-500 motion-reduce:animate-none'}`} aria-hidden="true" />
-          {offline ? 'Reconnecting…' : 'Live'}
-        </span>
+        <ul className="relative mt-5 flex flex-wrap gap-2 text-[13px] text-muted">
+          {[
+            ['Find', 'Reads websites, job boards and funding news'],
+            ['Prove', 'Every point backed by a quote'],
+            ['Book', 'Replies and books calls by itself'],
+          ].map(([k, v]) => (
+            <li key={k} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/80 px-3 py-1">
+              <span className="font-semibold text-ink">{k}</span>
+              <span aria-hidden="true" className="text-faint">·</span>
+              {v}
+            </li>
+          ))}
+        </ul>
+        <p className="relative mt-4 text-[13px] text-faint">
+          All emails go to the Demo Day test inbox: <strong className="font-semibold text-muted">{data?.recipient ?? 'info@dayoneconsulting.in'}</strong>
+        </p>
       </header>
 
       {!data ? (
@@ -248,8 +281,8 @@ function Steps({ data, fits, pending }: { data: LiveData; fits: number; pending:
             <span className="flex items-center gap-1.5 font-semibold text-ink">
               <s.icon className="size-4 text-accent" strokeWidth={1.75} aria-hidden="true" /> {s.title}
             </span>
-            <span className="mt-1 block text-[13px] leading-5 text-muted">{s.text}</span>
-            <span className={`mt-2 block text-[12px] font-semibold ${s.done ? 'text-emerald-700' : 'text-accent'}`}>{s.status}</span>
+            <span className="mt-1 block text-[14px] leading-5 text-muted">{s.text}</span>
+            <span className={`mt-2 block text-[13px] font-semibold ${s.done ? 'text-emerald-700' : 'text-accent'}`}>{s.status}</span>
           </span>
         </a>
       ))}
@@ -299,7 +332,7 @@ function Counter({ value, label }: { value: ReactNode; label: string }) {
   return (
     <div className="rounded-lg bg-surface-3 px-4 py-3.5">
       <p className="num text-[28px] leading-8 font-semibold text-ink">{value}</p>
-      <p className="mt-1 text-[13px] text-muted">{label}</p>
+      <p className="mt-1 text-[14px] text-muted">{label}</p>
     </div>
   );
 }
@@ -330,8 +363,8 @@ function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Com
         </Empty>
       ) : (
         <>
-          <div role="table" aria-label="Companies that fit" className="text-[13px]">
-            <div role="row" className="hidden gap-4 border-b border-line pb-2 text-[12px] font-medium text-faint md:grid md:grid-cols-[140px_minmax(0,1fr)_190px]">
+          <div role="table" aria-label="Companies that fit" className="text-[14px]">
+            <div role="row" className="hidden gap-4 border-b border-line pb-2 text-[13px] font-medium text-faint md:grid md:grid-cols-[140px_minmax(0,1fr)_190px]">
               <span role="columnheader">Company</span>
               <span role="columnheader">Why it fits</span>
               <span role="columnheader">Contact</span>
@@ -353,14 +386,14 @@ function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Com
                     >
                       {c.name}
                     </Link>
-                    <span className="num block text-[12px] text-faint" title="Fit score out of 100 and funding stage">
+                    <span className="num block text-[13px] text-faint" title="Fit score out of 100 and funding stage">
                       Fit {c.score}/100 · {stageText(c.stage)}
                     </span>
                     <span className="md:mt-1.5 md:block">
                       {sent ? <Tag tone="green">Email sent</Tag> : c.status === 'rejected' ? <Tag tone="rose">Rejected</Tag> : <Tag tone="amber">Waiting for review</Tag>}
                     </span>
                     {c.status === 'pending' && (
-                      <button type="button" onClick={() => onSelect(c.id)} aria-pressed={active} className="text-[12px] font-medium text-accent hover:underline md:mt-1.5 md:block">
+                      <button type="button" onClick={() => onSelect(c.id)} aria-pressed={active} className="text-[13px] font-medium text-accent hover:underline md:mt-1.5 md:block">
                         Review email
                       </button>
                     )}
@@ -372,7 +405,7 @@ function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Com
                     </Link>
                     {sourcesOf(c).length > 0 && <span className="text-faint">· Sources: </span>}
                     {sourcesOf(c).map((s, i) => (
-                      <span key={s.url}>
+                      <span key={`${s.url}-${i}`}>
                         {i > 0 && ', '}
                         <a href={s.url} target="_blank" rel="noreferrer" className="text-sky-700 underline underline-offset-2 hover:text-sky-900">
                           {s.label}
@@ -382,10 +415,10 @@ function Companies({ fits, threads, selected, onSelect, recipient }: { fits: Com
                   </div>
                   <div role="cell" className="min-w-0 text-ink">
                     <span className="font-medium">{c.contact || 'No contact found'}</span>
-                    {c.role && <span className="block text-[12px] text-muted">{c.role}</span>}
+                    {c.role && <span className="block text-[13px] text-muted">{c.role}</span>}
                     {c.email && (
                       <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <span className="break-all text-[12px] text-muted">{c.email}</span>
+                        <span className="break-all text-[13px] text-muted">{c.email}</span>
                         <Tag tone="gray" title={`Shown for reference only. Every email actually goes to ${recipient}.`}>
                           not emailed
                         </Tag>
@@ -434,7 +467,7 @@ function ReviewAndSend({ company, recipient, onSent }: { company?: Company; reci
 
   return (
     <Card n={2} id="review" title={`Email to ${company.name}`} hint={hint}>
-      <dl className="grid grid-cols-[72px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
+      <dl className="grid grid-cols-[72px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[14px]">
         <dt className="text-faint">To</dt>
         <dd className="break-all text-ink">{recipient}</dd>
         <dt className="text-faint">Subject</dt>
@@ -445,7 +478,7 @@ function ReviewAndSend({ company, recipient, onSent }: { company?: Company; reci
           {company.role ? `, ${company.role}` : ''}
         </dd>
       </dl>
-      <label htmlFor="draft" className="mt-4 mb-1.5 flex items-center justify-between text-[12px] font-medium text-faint">
+      <label htmlFor="draft" className="mt-4 mb-1.5 flex items-center justify-between text-[13px] font-medium text-faint">
         Email
         {editing && <span className="text-accent">Editing</span>}
       </label>
@@ -460,14 +493,14 @@ function ReviewAndSend({ company, recipient, onSent }: { company?: Company; reci
       />
       {(dirty || rejecting) && (
         <div className="mt-3">
-          <label htmlFor="reason" className="text-[12px] font-medium text-faint">
+          <label htmlFor="reason" className="text-[13px] font-medium text-faint">
             {rejecting ? 'Why are you rejecting it?' : 'Why did you change it?'} (the AI learns from this)
           </label>
           <input id="reason" name="reason" value={reason} onChange={(e) => setReason(e.target.value)} className="field mt-1 w-full" autoComplete="off" placeholder="e.g. Shorter opener, ask for the call sooner…" />
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-[13px] text-rose-700">
+        <p role="alert" className="mt-3 text-[14px] text-rose-700">
           {error}
         </p>
       )}
@@ -520,7 +553,7 @@ function Conversations({ threads, selected, onSelect }: { threads: Thread[]; sel
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-semibold text-ink">{t.company}</span>
-                    <span className="block truncate text-[12px] text-faint">
+                    <span className="block truncate text-[13px] text-faint">
                       {t.contact || 'Prospect'} · {plural(t.messages.length, 'email')}
                     </span>
                   </span>
@@ -544,13 +577,13 @@ function Chain({ thread }: { thread?: Thread }) {
         <ol className="flex max-h-[520px] flex-col gap-2.5 overflow-y-auto pr-1" aria-live="polite">
           {thread.messages.map((m) => (
             <li key={m.id} className={`rounded-lg border px-3.5 py-3 ${m.direction === 'in' ? 'border-line-strong bg-surface-3' : 'border-line bg-surface'}`}>
-              <div className="mb-1 flex items-center justify-between gap-2 text-[12px] text-faint">
+              <div className="mb-1 flex items-center justify-between gap-2 text-[13px] text-faint">
                 <span className="font-medium">{m.direction === 'in' ? `${thread.contact || 'Prospect'} replied` : 'Agent sent'}</span>
                 <span className="num">{timeIST(m.created)} IST</span>
               </div>
               <p className="whitespace-pre-line text-ink">{m.body}</p>
               {m.sent_key?.endsWith(':confirm') && (
-                <p className="mt-1.5 flex items-center gap-1 text-[12px] text-faint">
+                <p className="mt-1.5 flex items-center gap-1 text-[13px] text-faint">
                   <Paperclip className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> Calendar invite attached
                 </p>
               )}
@@ -578,7 +611,7 @@ function Reading({ thread }: { thread?: Thread }) {
             <div className="mt-1">{intent ? <Tag tone={intent.tone}>{intent.label}</Tag> : <Tag tone="blue">Reading…</Tag>}</div>
           </div>
           <details className="group">
-            <summary className="cursor-pointer text-[12px] font-medium text-faint hover:text-muted">Other meanings it considered</summary>
+            <summary className="cursor-pointer text-[13px] font-medium text-faint hover:text-muted">Other meanings it considered</summary>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {Object.entries(INTENT)
                 .filter(([key]) => key !== reply.intent)
@@ -598,7 +631,7 @@ function Reading({ thread }: { thread?: Thread }) {
             {reply.quote ? <blockquote className="mt-1 border-l-2 border-accent bg-surface-3 px-3 py-2 text-ink italic">“{reply.quote}”</blockquote> : <p className="mt-0.5 text-faint">—</p>}
           </div>
           {thread?.status === 'escalated' && (
-            <p className="rounded-lg bg-rose-50 px-3 py-2 text-[13px] text-rose-800 ring-1 ring-rose-200 ring-inset">
+            <p className="rounded-lg bg-rose-50 px-3 py-2 text-[14px] text-rose-800 ring-1 ring-rose-200 ring-inset">
               Handed to you: {thread.escalation}{' '}
               <Link to="/replies" className="font-semibold underline underline-offset-2">
                 Answer it
@@ -622,7 +655,7 @@ function ActionLog({ data }: { data: LiveData }) {
         <ol className="max-h-[340px] overflow-y-auto pr-1" aria-live="polite">
           {data.log.map((e, i) => (
             <li key={`${e.at}-${i}`} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 border-b border-line py-2 last:border-b-0">
-              <span className="num text-[12px] text-faint">{timeIST(e.at)}</span>
+              <span className="num text-[13px] text-faint">{timeIST(e.at)}</span>
               <span className={e.kind === 'silent' ? 'font-semibold text-ink' : e.kind === 'escalated' ? 'text-rose-800' : 'text-ink'}>{e.text}</span>
             </li>
           ))}
@@ -638,8 +671,8 @@ function Meetings({ data }: { data: LiveData }) {
       {data.meetings.length === 0 ? (
         <Empty>None yet.</Empty>
       ) : (
-        <table className="w-full text-left text-[13px]">
-          <thead className="text-[12px] text-faint">
+        <table className="w-full text-left text-[14px]">
+          <thead className="text-[13px] text-faint">
             <tr className="border-b border-line">
               <th className="py-2 font-medium">Company</th>
               <th className="py-2 font-medium">Time (IST)</th>
@@ -652,7 +685,7 @@ function Meetings({ data }: { data: LiveData }) {
               <tr key={`${m.company}-${m.start}`} className="border-b border-line last:border-b-0">
                 <td className="py-2.5 pr-2">
                   <span className="font-semibold text-ink">{m.company}</span>
-                  {m.contact && <span className="block text-[12px] text-faint">{m.contact}</span>}
+                  {m.contact && <span className="block text-[13px] text-faint">{m.contact}</span>}
                 </td>
                 <td className="num py-2.5 pr-2 text-ink">{slotIST(m.start)}</td>
                 <td className="py-2.5 pr-2">{m.invite === 'sent' ? <Tag tone="green">Sent</Tag> : <Tag tone="blue">In calendar</Tag>}</td>
@@ -695,13 +728,13 @@ function Disagreement({ data }: { data: LiveData }) {
           <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-label={`Disagreement per reviewed draft: ${scores.map((s) => s.toFixed(2)).join(', ')}`}>
             <line x1="24" x2={W - 12} y1={y(0)} y2={y(0)} stroke="currentColor" className="text-line-strong" />
             <line x1="24" x2={W - 12} y1={y(0.5)} y2={y(0.5)} stroke="currentColor" strokeDasharray="4 3" className="text-accent" />
-            <text x={W - 12} y={y(0.5) - 4} textAnchor="end" className="fill-accent text-[9px]">
+            <text x={W - 12} y={y(0.5) - 4} textAnchor="end" className="fill-accent text-[11px]">
               Heavy rewrite (0.5)
             </text>
-            <text x="18" y={y(1) + 3} textAnchor="end" className="fill-faint text-[9px]">
+            <text x="18" y={y(1) + 3} textAnchor="end" className="fill-faint text-[11px]">
               1
             </text>
-            <text x="18" y={y(0) + 3} textAnchor="end" className="fill-faint text-[9px]">
+            <text x="18" y={y(0) + 3} textAnchor="end" className="fill-faint text-[11px]">
               0
             </text>
             {scores.length > 1 && <polyline points={scores.map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke="currentColor" strokeWidth="1.5" className="text-ink" />}

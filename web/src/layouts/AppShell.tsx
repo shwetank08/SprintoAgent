@@ -40,7 +40,7 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="btn btn-ghost lg:interactive lg:flex lg:h-8 lg:items-center lg:gap-2 lg:rounded-md lg:border lg:border-line lg:bg-base lg:px-2 lg:text-[13px] lg:text-faint lg:hover:border-line-strong lg:hover:text-muted"
+              className="btn btn-ghost lg:interactive lg:flex lg:h-8 lg:items-center lg:gap-2 lg:rounded-md lg:border lg:border-line lg:bg-base lg:px-2 lg:text-[14px] lg:text-faint lg:hover:border-line-strong lg:hover:text-muted"
               aria-label="Search or jump (Ctrl K)"
             >
               <Search className="size-4 lg:size-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -94,10 +94,10 @@ function Brand() {
       title="Back to the Live page"
     >
       <BrandMark />
-      <span className="text-[14px] font-semibold tracking-tight text-ink lg:text-[13px]">
+      <span className="text-[14px] font-semibold tracking-tight text-ink lg:text-[14px]">
         Sprinto
       </span>
-      <span className="text-[12px] text-faint lg:hidden 2xl:inline">Outbound Agent</span>
+      <span className="text-[13px] text-faint lg:hidden 2xl:inline">Outbound Agent</span>
     </Link>
   );
 }
@@ -118,7 +118,7 @@ function TabBar() {
           end={to === "/"}
           aria-label={label}
           className={({ isActive }) =>
-            `interactive relative flex h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium ${isActive ? "text-ink" : "text-faint hover:text-muted"}`
+            `interactive relative flex h-14 flex-col items-center justify-center gap-1 text-[10.5px] font-medium tracking-tight ${isActive ? "text-ink" : "text-faint hover:text-muted"}`
           }
         >
           {({ isActive }) => (
@@ -155,7 +155,7 @@ function TopNav() {
           end={to === "/"}
           title={label}
           className={({ isActive }) =>
-            `interactive relative flex items-center gap-2 px-2 text-[13px] whitespace-nowrap ${
+            `interactive relative flex items-center gap-2 px-2 text-[14px] whitespace-nowrap ${
               isActive ? "text-ink" : "text-muted hover:text-ink"
             }`
           }
@@ -170,7 +170,7 @@ function TopNav() {
               <span className="xl:hidden">{short}</span>
               <span className="hidden xl:inline">{label}</span>
               {to === "/review" && pending > 0 && (
-                <span className="num rounded bg-accent-soft px-1.5 text-[11px] text-accent">
+                <span className="num rounded bg-accent-soft px-1.5 text-[12px] text-accent">
                   {pending}
                 </span>
               )}

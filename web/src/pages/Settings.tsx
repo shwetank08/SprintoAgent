@@ -35,7 +35,7 @@ export function Settings() {
               aria-selected={tab === t.id}
               aria-controls={`panel-${t.id}`}
               onClick={() => setParams({ tab: t.id }, { replace: true })}
-              className={`interactive h-10 shrink-0 rounded-full border px-4 text-[14px] md:h-11 md:rounded-none md:border-0 md:border-b-2 md:px-0 lg:h-10 lg:text-[13px] ${
+              className={`interactive h-10 shrink-0 rounded-full border px-4 text-[14px] md:h-11 md:rounded-none md:border-0 md:border-b-2 md:px-0 lg:h-10 lg:text-[14px] ${
                 tab === t.id ? 'border-accent bg-accent-soft text-ink md:bg-transparent' : 'border-line text-muted hover:text-ink md:border-transparent'
               }`}
             >
@@ -46,11 +46,11 @@ export function Settings() {
         </div>
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-4 px-4 py-4 sm:px-5 sm:py-5 lg:px-8">
-        <p className="text-[12px] text-faint">
+        <p className="text-[13px] text-faint">
           <Info className="mr-1.5 inline size-3.5 -translate-y-px" strokeWidth={1.5} aria-hidden="true" />
           These rules are fixed in the code, so every company is judged the same way.
         </p>
-        {error && <p className="text-[13px] text-rose-700">{error}</p>}
+        {error && <p className="text-[14px] text-rose-700">{error}</p>}
         {!data ? (
           !error && (
             <Loading label="Loading rules" className="card p-4">
@@ -122,7 +122,7 @@ function Rubrics({ s }: { s: SettingsData }) {
               </div>
               <ul className="mt-2 space-y-1">
                 {sig.tiers.map((t, i) => (
-                  <li key={i} className="flex items-start gap-3 text-[12px]">
+                  <li key={i} className="flex items-start gap-3 text-[13px]">
                     <span className="num w-6 shrink-0 text-right text-ink">{t.points}</span>
                     <span className="min-w-0 flex-1 text-muted">{t.rule}</span>
                     {t.by && <Pill tone={t.by === 'model' ? 'zinc' : 'indigo'}>{t.by === 'model' ? 'AI, checked' : t.by === 'code' ? 'Our rules' : 'Rules or AI'}</Pill>}
@@ -132,7 +132,7 @@ function Rubrics({ s }: { s: SettingsData }) {
             </li>
           ))}
         </ul>
-        <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">
+        <p className="border-t border-line px-4 py-2.5 text-[13px] text-faint">
           Gemini reads, our rules decide. Gemini only reports facts, each with a quote that code finds word for word on the page;
           code reads the rest itself. This table turns facts into points, applied in order up to each signal's maximum,
           so the same pages always give the same score.
@@ -152,8 +152,8 @@ function Ladder({ s }: { s: SettingsData }) {
         <Section key={title} title={title} aside="Priority order">
           <ol className="divide-y divide-line">
             {list.map((role, i) => (
-              <li key={role} className="flex items-center gap-3 px-4 py-2 text-[13px] capitalize">
-                <span className="num w-6 text-[12px] text-faint">#{i + 1}</span>
+              <li key={role} className="flex items-center gap-3 px-4 py-2 text-[14px] capitalize">
+                <span className="num w-6 text-[13px] text-faint">#{i + 1}</span>
                 <span className="text-ink">{role}</span>
               </li>
             ))}
@@ -225,11 +225,11 @@ function Integrations({ s }: { s: SettingsData }) {
           <li key={name} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <span className="w-36 font-medium text-ink">{name}</span>
             <Pill tone={on ? 'emerald' : 'zinc'}>{connection ? (on ? 'Connected' : 'Not connected') : on ? 'Key set' : 'No key'}</Pill>
-            <span className="text-[12px] text-faint">{note}</span>
+            <span className="text-[13px] text-faint">{note}</span>
           </li>
         ))}
       </ul>
-      <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">
+      <p className="border-t border-line px-4 py-2.5 text-[13px] text-faint">
         Keys live in the git-ignored .env file and are read when the server starts. To connect email, set{' '}
         <code className="num text-muted">MAIL_ADDRESS</code> and <code className="num text-muted">MAIL_PASSWORD</code> (an app password) in .env, then restart
         the server.
@@ -243,8 +243,8 @@ function KeyValues({ rows }: { rows: [string, string][] }) {
     <dl className="divide-y divide-line">
       {rows.map(([k, v]) => (
         <div key={k} className="grid gap-1 px-4 py-2.5 sm:grid-cols-[260px_1fr]">
-          <dt className="text-[13px] text-muted">{k}</dt>
-          <dd className="text-[13px] text-ink">{v}</dd>
+          <dt className="text-[14px] text-muted">{k}</dt>
+          <dd className="text-[14px] text-ink">{v}</dd>
         </div>
       ))}
     </dl>

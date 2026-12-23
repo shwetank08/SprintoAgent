@@ -42,7 +42,7 @@ export function Learning() {
         title="What it learned"
         description="This number should fall over time: it means the AI needs fewer of your changes. 0 = sent as written, 100 = rejected."
         actions={
-          <span className="num text-[12px] text-faint">
+          <span className="num text-[13px] text-faint">
             {count(ws.logs.length, 'decision')} · avg {enough ? averageDisagreement(ws.logs) : '—'}
           </span>
         }
@@ -88,7 +88,7 @@ export function Learning() {
                   placeholder="Search pairs…"
                   aria-label="Search correction pairs"
                   autoComplete="off"
-                  className="field h-10 w-full py-0 pl-8 sm:w-48 lg:h-7 lg:w-40 lg:pl-7 lg:text-[12px]"
+                  className="field h-10 w-full py-0 pl-8 sm:w-48 lg:h-7 lg:w-40 lg:pl-7 lg:text-[13px]"
                 />
               </div>
             }
@@ -105,13 +105,13 @@ export function Learning() {
                     <span className="flex items-center gap-2">
                       <span className="truncate font-medium text-ink">{l.company}</span>
                       <Pill tone={decisionTone[l.decision]}>{decisionLabel[l.decision]}</Pill>
-                      <span className="num ml-auto text-[12px] text-muted">{disagreement(l)}</span>
+                      <span className="num ml-auto text-[13px] text-muted">{disagreement(l)}</span>
                     </span>
-                    <span className="mt-1 block truncate text-[12px] text-faint">{l.reason}</span>
+                    <span className="mt-1 block truncate text-[13px] text-faint">{l.reason}</span>
                   </button>
                 </li>
               ))}
-              {pairs.length === 0 && <li className="px-4 py-6 text-center text-[12px] text-faint">No pairs match.</li>}
+              {pairs.length === 0 && <li className="px-4 py-6 text-center text-[13px] text-faint">No pairs match.</li>}
             </ul>
           </Section>
           {selected && <DiffView log={selected} />}
@@ -126,7 +126,7 @@ function WeeklyTable() {
   const weeks = weeklyScores(ws.logs);
   return (
     <div className="overflow-x-auto border-t border-line">
-      <table className="w-full text-left text-[12px]">
+      <table className="w-full text-left text-[13px]">
         <thead className="text-faint">
           <tr>
             <th scope="col" className="px-4 py-2 font-medium">Week</th>
@@ -172,7 +172,7 @@ function DiffView({ log }: { log: ReviewLog }) {
                 type="button"
                 onClick={() => setMode(m)}
                 aria-pressed={mode === m}
-                className={`interactive h-9 rounded px-3 text-[13px] capitalize lg:h-6 lg:px-2 lg:text-[12px] ${mode === m ? 'bg-ink/8 text-ink' : 'text-faint hover:text-muted'}`}
+                className={`interactive h-9 rounded px-3 text-[14px] capitalize lg:h-6 lg:px-2 lg:text-[13px] ${mode === m ? 'bg-ink/8 text-ink' : 'text-faint hover:text-muted'}`}
               >
                 {m}
               </button>
@@ -181,7 +181,7 @@ function DiffView({ log }: { log: ReviewLog }) {
         )
       }
     >
-      <dl className="grid grid-cols-2 gap-px border-b border-line bg-line text-[12px] sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-px border-b border-line bg-line text-[13px] sm:grid-cols-4">
         {[
           ['How much changed', String(disagreement(log))],
           ['Words', rejected ? '—' : `+${stats.added} / −${stats.removed}`],
@@ -194,17 +194,17 @@ function DiffView({ log }: { log: ReviewLog }) {
           </div>
         ))}
       </dl>
-      <div className="border-b border-line px-4 py-2.5 text-[12px]">
+      <div className="border-b border-line px-4 py-2.5 text-[13px]">
         <span className="text-faint">Reason · </span>
         <span className="text-ink">{log.reason}</span>
       </div>
       {rejected ? (
         <div className="p-4">
           <div className="label mb-1.5">AI draft (rejected)</div>
-          <pre className="num rounded-md border border-line bg-base p-3 text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted line-through decoration-rose-400/40">{log.original}</pre>
+          <pre className="num rounded-md border border-line bg-base p-3 text-[13.5px] leading-relaxed whitespace-pre-wrap text-muted line-through decoration-rose-400/40">{log.original}</pre>
         </div>
       ) : mode === 'unified' ? (
-        <pre className="num m-4 rounded-md border border-line bg-base p-3 text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted">
+        <pre className="num m-4 rounded-md border border-line bg-base p-3 text-[13.5px] leading-relaxed whitespace-pre-wrap text-muted">
           {parts.map((p, i) =>
             p.type === 'same' ? (
               <span key={i}>{p.text}</span>
@@ -224,7 +224,7 @@ function DiffView({ log }: { log: ReviewLog }) {
           {(['del', 'add'] as const).map((side) => (
             <div key={side}>
               <div className="label mb-1.5">{side === 'del' ? 'AI draft' : 'Human final'}</div>
-              <pre className="num rounded-md border border-line bg-base p-3 text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted">
+              <pre className="num rounded-md border border-line bg-base p-3 text-[13.5px] leading-relaxed whitespace-pre-wrap text-muted">
                 {parts
                   .filter((p) => p.type === 'same' || p.type === side)
                   .map((p, i) =>

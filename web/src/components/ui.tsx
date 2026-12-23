@@ -14,7 +14,7 @@ const tones: Record<Tone, string> = {
 
 export function Pill({ tone = 'zinc', children, title }: { tone?: Tone; children: ReactNode; title?: string }) {
   return (
-    <span title={title} className={`inline-flex h-5 shrink-0 items-center gap-1 rounded px-1.5 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset ${tones[tone]}`}>
+    <span title={title} className={`inline-flex h-5 shrink-0 items-center gap-1 rounded px-1.5 text-[12px] font-medium whitespace-nowrap ring-1 ring-inset ${tones[tone]}`}>
       {children}
     </span>
   );
@@ -31,7 +31,7 @@ export function Info({ children, label = 'What does this mean?' }: { children: R
       <span
         id={id}
         role="tooltip"
-        className="pointer-events-none invisible fixed inset-x-4 bottom-20 z-50 rounded-lg bg-ink px-3 py-2 lg:absolute lg:inset-x-auto lg:bottom-auto lg:top-full lg:left-1/2 lg:mt-1.5 lg:w-64 lg:-translate-x-1/2 text-[12px] leading-5 font-normal text-white opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+        className="pointer-events-none invisible fixed inset-x-4 bottom-20 z-50 rounded-lg bg-ink px-3 py-2 lg:absolute lg:inset-x-auto lg:bottom-auto lg:top-full lg:left-1/2 lg:mt-1.5 lg:w-64 lg:-translate-x-1/2 text-[13px] leading-5 font-normal text-white opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
       >
         {children}
       </span>
@@ -69,8 +69,8 @@ export function Section({ title, aside, children, className = '' }: { title: Rea
   return (
     <section className={`card ${className}`}>
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-line px-4 py-2">
-        <h2 className="font-medium text-ink lg:text-[13px]">{title}</h2>
-        {aside && <div className="flex items-center gap-2 text-[12px] text-faint">{aside}</div>}
+        <h2 className="font-medium text-ink lg:text-[14px]">{title}</h2>
+        {aside && <div className="flex items-center gap-2 text-[13px] text-faint">{aside}</div>}
       </div>
       {children}
     </section>
@@ -89,7 +89,7 @@ export function EmptyState({ icon: Icon, title, children, action }: { icon: Luci
 }
 
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="num inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-line bg-surface-2 px-1 text-[10px] text-muted">{children}</kbd>;
+  return <kbd className="num inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-line bg-surface-2 px-1 text-[11px] text-muted">{children}</kbd>;
 }
 
 export function StatusDot({ on, label }: { on: boolean; label: string }) {
@@ -112,7 +112,7 @@ export function ExternalLink({ href, children, className = '' }: { href?: string
 
 export function TextLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="interactive text-[12px] text-muted hover:text-ink">
+    <Link to={to} className="interactive text-[13px] text-muted hover:text-ink">
       {children}
     </Link>
   );
@@ -121,12 +121,12 @@ export function TextLink({ to, children }: { to: string; children: ReactNode }) 
 export function Stat({ label, value, hint, children }: { label: string; value: ReactNode; hint?: ReactNode; children?: ReactNode }) {
   return (
     <div className="min-w-0 px-4 py-3">
-      <div className="text-[12px] text-muted">{label}</div>
+      <div className="text-[13px] text-muted">{label}</div>
       <div className="mt-1 flex items-end justify-between gap-3">
         <div className="num text-[22px] leading-7 font-medium text-ink">{value}</div>
         {children}
       </div>
-      {hint && <div className="mt-0.5 truncate text-[11px] text-faint">{hint}</div>}
+      {hint && <div className="mt-0.5 truncate text-[12px] text-faint">{hint}</div>}
     </div>
   );
 }

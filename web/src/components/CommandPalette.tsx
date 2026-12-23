@@ -87,7 +87,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         />
       </div>
       <ul role="listbox" aria-label="Results" className="max-h-[360px] overflow-y-auto p-1.5">
-        {items.length === 0 && <li className="px-3 py-6 text-center text-[13px] text-muted">No matches.</li>}
+        {items.length === 0 && <li className="px-3 py-6 text-center text-[14px] text-muted">No matches.</li>}
         {items.map((item, i) => {
           const Icon = item.kind === 'page' ? (NAV.find((n) => n.to === item.to)?.icon ?? FileText) : item.kind === 'draft' ? FileText : Building2;
           return (
@@ -99,8 +99,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                 className={`interactive flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left ${i === active ? 'bg-ink/6 text-ink' : 'text-muted'}`}
               >
                 <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-[13px]">{item.label}</span>
-                <span className="truncate text-[12px] text-faint">{item.hint}</span>
+                <span className="min-w-0 flex-1 truncate text-[14px]">{item.label}</span>
+                <span className="truncate text-[13px] text-faint">{item.hint}</span>
                 {i === active && <CornerDownLeft className="size-3.5 text-faint" strokeWidth={1.5} aria-hidden="true" />}
               </button>
             </li>

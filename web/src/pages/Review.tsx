@@ -148,7 +148,7 @@ export function Review() {
         title="Emails to approve"
         description="Nothing is sent until you approve it. Edit anything you like: the AI learns from your changes."
         actions={
-          <span className="hidden items-center gap-3 text-[12px] text-faint md:flex">
+          <span className="hidden items-center gap-3 text-[13px] text-faint md:flex">
             <span className="flex items-center gap-1">
               <Kbd>J</Kbd>
               <Kbd>K</Kbd> move
@@ -180,7 +180,7 @@ export function Review() {
         <div className="flex min-h-0 flex-1">
           {/* Queue */}
           <div className={`w-full shrink-0 flex-col border-r border-line md:flex md:w-80 ${detailOpenOnMobile ? 'hidden' : 'flex'}`}>
-            <div className="flex h-9 items-center justify-between border-b border-line px-4 text-[12px] text-faint">
+            <div className="flex h-9 items-center justify-between border-b border-line px-4 text-[13px] text-faint">
               <span>Waiting for you</span>
               <span className="num">{queue.length}</span>
             </div>
@@ -191,7 +191,7 @@ export function Review() {
               {decided.length > 0 && (
                 <li>
                   <details className="group border-t border-line">
-                    <summary className="interactive flex h-9 cursor-pointer list-none items-center gap-1.5 px-4 text-[12px] text-faint hover:text-muted">
+                    <summary className="interactive flex h-9 cursor-pointer list-none items-center gap-1.5 px-4 text-[13px] text-faint hover:text-muted">
                       <ChevronDown className="size-3.5 -rotate-90 group-open:rotate-0" strokeWidth={1.5} aria-hidden="true" />
                       Decided <span className="num ml-auto">{decided.length}</span>
                     </summary>
@@ -217,7 +217,7 @@ export function Review() {
                   <h2 className="text-[15px] font-semibold text-ink">{selected.name}</h2>
                   <Pill tone={companyStatus[selected.status].tone}>{companyStatus[selected.status].label}</Pill>
                   <Pill>{stageText(selected.stage)}</Pill>
-                  <span className="text-[12px] text-faint">Fit score</span>
+                  <span className="text-[13px] text-faint">Fit score</span>
                   <ScoreBar score={total(selected)} />
                   <button
                     type="button"
@@ -231,7 +231,7 @@ export function Review() {
                 </div>
 
                 <div className="space-y-4 px-4 py-4 sm:px-5">
-                  <div className="card divide-y divide-line text-[13px]">
+                  <div className="card divide-y divide-line text-[14px]">
                     <Field label="From">
                       Growth Lead{' '}
                       <span className="text-faint">
@@ -275,19 +275,19 @@ export function Review() {
                       rows={12}
                       spellCheck
                       aria-invalid={error?.field === 'draft'}
-                      className="field min-h-64 resize-y font-mono leading-[1.65] [field-sizing:content] lg:text-[12.5px] lg:[field-sizing:fixed]"
+                      className="field min-h-64 resize-y font-mono leading-[1.65] [field-sizing:content] lg:text-[13.5px] lg:[field-sizing:fixed]"
                     />
                   </div>
 
                   {related.length > 0 && (
                     <div className="rounded-md border border-line bg-surface px-3 py-2.5">
-                      <div className="flex items-center gap-1.5 text-[12px] text-muted">
+                      <div className="flex items-center gap-1.5 text-[13px] text-muted">
                         <History className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
                         Written using {related.length} of your earlier edit{related.length > 1 ? 's' : ''} on similar companies
                       </div>
                       <ul className="mt-1.5 space-y-1">
                         {related.map((l) => (
-                          <li key={l.id} className="flex gap-2 text-[12px]">
+                          <li key={l.id} className="flex gap-2 text-[13px]">
                             <Link to={`/learning?pair=${l.id}`} className="interactive shrink-0 text-ink hover:text-accent">
                               {l.company}
                             </Link>
@@ -336,7 +336,7 @@ export function Review() {
                         </div>
                       </div>
                       {error && (
-                        <p role="alert" className="text-[12px] text-rose-700">
+                        <p role="alert" className="text-[13px] text-rose-700">
                           {error.message}
                         </p>
                       )}
@@ -360,7 +360,7 @@ export function Review() {
                           Reject
                         </button>
                       </div>
-                      <p className="text-[12px] text-faint">
+                      <p className="text-[13px] text-faint">
                         {dirty
                           ? 'The AI keeps its draft, your version and your reason, and writes the next emails more like yours.'
                           : mail ? 'Sends the email as written.' : 'No mailbox connected: it goes to a test outbox.'}
@@ -369,7 +369,7 @@ export function Review() {
                   )}
 
                   <details className="card xl:hidden">
-                    <summary className="interactive flex h-10 cursor-pointer list-none items-center gap-2 px-4 text-[13px] text-muted hover:text-ink">
+                    <summary className="interactive flex h-10 cursor-pointer list-none items-center gap-2 px-4 text-[14px] text-muted hover:text-ink">
                       <FileSearch className="size-4" strokeWidth={1.5} aria-hidden="true" />
                       Why the AI picked this company
                     </summary>
@@ -380,7 +380,7 @@ export function Review() {
 
               {showEvidence && (
                 <aside aria-label="Evidence" className="hidden w-96 shrink-0 overflow-y-auto border-l border-line bg-surface xl:block">
-                  <div className="flex h-11 items-center gap-2 border-b border-line px-4 text-[13px] font-medium text-ink">
+                  <div className="flex h-11 items-center gap-2 border-b border-line px-4 text-[14px] font-medium text-ink">
                     <BookOpenCheck className="size-4 text-faint" strokeWidth={1.5} aria-hidden="true" />
                     Why the AI picked this company
                   </div>
@@ -406,13 +406,13 @@ function QueueRow({ c, active, onSelect }: { c: Company; active: boolean; onSele
       >
         <span className="flex items-center justify-between gap-2">
           <span className="truncate font-medium text-ink">{c.name}</span>
-          <span className="num text-[12px] text-muted">{total(c)}/100</span>
+          <span className="num text-[13px] text-muted">{total(c)}/100</span>
         </span>
         <span className="mt-1 flex flex-wrap items-center gap-1.5">
-          <span className="text-[12px] text-faint">{stageText(c.stage)}</span>
+          <span className="text-[13px] text-faint">{stageText(c.stage)}</span>
           {c.role && <Pill tone="indigo">{c.role}</Pill>}
           {c.status !== 'pending' && <Pill tone={companyStatus[c.status].tone}>{companyStatus[c.status].label}</Pill>}
-          {typeof c.contact_confidence === 'number' && <span className="num text-[11px] text-faint">{c.contact_confidence}% contact</span>}
+          {typeof c.contact_confidence === 'number' && <span className="num text-[12px] text-faint">{c.contact_confidence}% contact</span>}
         </span>
       </button>
     </li>
@@ -422,7 +422,7 @@ function QueueRow({ c, active, onSelect }: { c: Company; active: boolean; onSele
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2">
-      <span className="w-10 shrink-0 text-[12px] text-faint">{label}</span>
+      <span className="w-10 shrink-0 text-[13px] text-faint">{label}</span>
       {children}
     </div>
   );

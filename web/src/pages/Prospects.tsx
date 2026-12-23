@@ -145,7 +145,7 @@ export function Prospects() {
               aria-pressed={onlyNew}
               onClick={() => setParam('new', onlyNew ? '' : '1', '')}
               title={latestStarted ? `Companies from the latest search, ${formatDateTime(latestStarted)}` : undefined}
-              className={`interactive inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium ${
+              className={`interactive inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium ${
                 onlyNew ? 'border-accent bg-accent text-white' : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
               }`}
             >
@@ -153,7 +153,7 @@ export function Prospects() {
               Just researched ({newCount})
             </button>
           )}
-          <span className="num ml-auto text-[12px] text-faint">{loading && leads.length === 0 ? '' : count(rows.length, 'company', 'companies')}</span>
+          <span className="num ml-auto text-[13px] text-faint">{loading && leads.length === 0 ? '' : count(rows.length, 'company', 'companies')}</span>
         </div>
 
         <div className="card overflow-hidden">
@@ -183,7 +183,7 @@ export function Prospects() {
                             <span className="truncate font-medium text-ink">{l.name}</span>
                             {isNew(l) && <NewBadge when={l.run_started} />}
                           </div>
-                          <div className="num truncate text-[12px] text-faint">{l.domain || 'domain unknown'}</div>
+                          <div className="num truncate text-[13px] text-faint">{l.domain || 'domain unknown'}</div>
                         </div>
                         <ScoreBar score={l.score} compact />
                       </div>
@@ -194,7 +194,7 @@ export function Prospects() {
                           {cert.label}
                         </Pill>
                       </div>
-                      <div className="mt-2 flex items-center justify-between gap-3 text-[12px] text-faint">
+                      <div className="mt-2 flex items-center justify-between gap-3 text-[13px] text-faint">
                         <span className="truncate">{l.role || 'No decision-maker yet'}</span>
                         <span className="num shrink-0">
                           {pagesRead(l)}/{maxPages} pages · {formatDate(l.run_started)}
@@ -206,8 +206,8 @@ export function Prospects() {
               })}
             </ul>
             <div className="hidden overflow-x-auto xl:block">
-              <table className="w-full text-left text-[13px]">
-                <thead className="border-b border-line text-[12px] text-faint">
+              <table className="w-full text-left text-[14px]">
+                <thead className="border-b border-line text-[13px] text-faint">
                   <tr>
                     {header('name', 'Company', 'pl-4')}
                     {header('stage', 'Funding')}
@@ -234,7 +234,7 @@ export function Prospects() {
                             {l.name}
                           </Link>
                           {isNew(l) && <NewBadge when={l.run_started} />}
-                          <div className="num truncate text-[11px] text-faint">{l.domain || 'domain unknown'}</div>
+                          <div className="num truncate text-[12px] text-faint">{l.domain || 'domain unknown'}</div>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap text-muted">{stageText(l.stage)}</td>
                         <td className="px-3 py-2">
@@ -249,7 +249,7 @@ export function Prospects() {
                           {l.role ? (
                             <div className="flex items-center gap-1.5">
                               <span className="truncate text-muted">{l.role}</span>
-                              {rank >= 0 && <span className="num shrink-0 text-[11px] text-faint">#{rank + 1}</span>}
+                              {rank >= 0 && <span className="num shrink-0 text-[12px] text-faint">#{rank + 1}</span>}
                             </div>
                           ) : (
                             <span className="text-faint">—</span>
@@ -265,7 +265,7 @@ export function Prospects() {
                         <td className="px-3 py-2">
                           <Pill tone={leadStatus[l.status]?.tone ?? 'zinc'}>{leadStatus[l.status]?.label ?? l.status}</Pill>
                         </td>
-                        <td className="num hidden py-2 pr-4 pl-3 whitespace-nowrap text-[12px] text-faint 2xl:table-cell">{formatDate(l.run_started)}</td>
+                        <td className="num hidden py-2 pr-4 pl-3 whitespace-nowrap text-[13px] text-faint 2xl:table-cell">{formatDate(l.run_started)}</td>
                       </tr>
                     );
                   })}
@@ -275,7 +275,7 @@ export function Prospects() {
             </>
           )}
         </div>
-        <p className="text-[12px] text-faint">
+        <p className="text-[13px] text-faint">
           Pages: read with text / tried, of the {maxPages}-page cap. Certification comes from the company's own pages; GDPR is not checked by the pipeline. Decision-maker
           # is the role's position on the ladder.
         </p>
@@ -288,7 +288,7 @@ export function Prospects() {
 function NewBadge({ when }: { when?: string }) {
   return (
     <span
-      className="ml-1.5 inline-flex shrink-0 items-center rounded-full bg-accent-soft px-1.5 text-[10px] leading-4 font-semibold tracking-wide text-accent uppercase"
+      className="ml-1.5 inline-flex shrink-0 items-center rounded-full bg-accent-soft px-1.5 text-[11px] leading-4 font-semibold tracking-wide text-accent uppercase"
       title={when ? `Researched in the latest search, ${formatDateTime(when)}` : 'Researched in the latest search'}
     >
       New

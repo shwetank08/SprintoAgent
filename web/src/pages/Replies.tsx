@@ -63,7 +63,7 @@ export function Replies() {
           </span>
         }
       />
-      {error && <p className="px-4 pt-4 text-rose-700 sm:px-5 lg:px-8 lg:text-[13px]">{error}</p>}
+      {error && <p className="px-4 pt-4 text-rose-700 sm:px-5 lg:px-8 lg:text-[14px]">{error}</p>}
       {loading && !data ? (
         <Loading label="Loading conversations" className="px-4 py-6 sm:px-5 lg:px-8">
           <ListSkeleton />
@@ -93,7 +93,7 @@ export function Replies() {
                       <span className="truncate font-medium text-ink">{t.company}</span>
                       <Pill tone={STATUS[t.status].tone}>{STATUS[t.status].label}</Pill>
                     </span>
-                    <span className="mt-0.5 block truncate text-[12px] text-faint">
+                    <span className="mt-0.5 block truncate text-[13px] text-faint">
                       {t.contact || 'No contact'} · {INTENT[t.reply_status]?.label ?? t.reply_status}
                     </span>
                   </button>
@@ -136,7 +136,7 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
       {thread.status === 'escalated' && (
         <div role="alert" className="flex flex-wrap items-start gap-3 rounded-lg border border-amber-400/25 bg-amber-500/10 px-4 py-3">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-800" strokeWidth={1.5} aria-hidden="true" />
-          <div className="min-w-0 flex-1 text-[13px]">
+          <div className="min-w-0 flex-1 text-[14px]">
             <p className="font-medium text-amber-900">Handed to you</p>
             <p className="text-amber-900/80">{thread.escalation}</p>
           </div>
@@ -164,7 +164,7 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
           </span>
         }
       >
-        <dl className="grid grid-cols-2 gap-px border-b border-line bg-line text-[12px] md:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-px border-b border-line bg-line text-[13px] md:grid-cols-3">
           {[
             ['reply_status', INTENT[thread.reply_status]?.label ?? thread.reply_status],
             ['calendar_checked', thread.calendar_checked ? 'Yes, fresh' : 'No (re-check before proposing)'],
@@ -174,17 +174,17 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
             ['crm_logged', thread.crm_logged ? 'Up to date' : 'Behind: retried next run'],
           ].map(([k, v]) => (
             <div key={k} className="bg-surface px-4 py-2">
-              <dt className="num text-[11px] text-faint">{k}</dt>
+              <dt className="num text-[12px] text-faint">{k}</dt>
               <dd className="truncate text-ink">{v}</dd>
             </div>
           ))}
         </dl>
 
         {meeting && (
-          <div className="flex items-center gap-2 border-b border-line bg-emerald-500/8 px-4 py-2.5 text-[13px] text-emerald-800">
+          <div className="flex items-center gap-2 border-b border-line bg-emerald-500/8 px-4 py-2.5 text-[14px] text-emerald-800">
             <CalendarCheck className="size-4" strokeWidth={1.5} aria-hidden="true" />
             Call booked for {ist(meeting.start)}
-            <span className="num ml-auto text-[11px] text-emerald-800/70">{meeting.event_id}</span>
+            <span className="num ml-auto text-[12px] text-emerald-800/70">{meeting.event_id}</span>
           </div>
         )}
 
@@ -192,13 +192,13 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
           {thread.messages.map((m) => (
             <li key={m.id} className={`flex ${m.direction === 'in' ? 'justify-start' : 'justify-end'}`}>
               <div className={`max-w-[85%] rounded-lg border px-3.5 py-2.5 ${m.direction === 'in' ? 'border-line bg-surface-2' : 'border-accent/25 bg-accent-soft'}`}>
-                <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-faint">
+                <div className="mb-1 flex flex-wrap items-center gap-2 text-[12px] text-faint">
                   <span className="font-medium text-muted">{m.direction === 'in' ? thread.contact || 'Prospect' : 'Growth Lead'}</span>
                   {m.direction === 'in' && m.intent && <Pill tone={INTENT[m.intent]?.tone}>{INTENT[m.intent]?.label ?? m.intent}</Pill>}
                   {m.direction === 'out' && <span>{thread.provider === 'local' ? 'test outbox' : `via ${PROVIDER[thread.provider]}`}</span>}
                   <span className="num ml-auto">{formatDateTime(m.created)}</span>
                 </div>
-                <p className="text-[13px] leading-relaxed whitespace-pre-wrap text-ink">{m.body}</p>
+                <p className="text-[14px] leading-relaxed whitespace-pre-wrap text-ink">{m.body}</p>
               </div>
             </li>
           ))}
@@ -213,8 +213,8 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
         <Section title="Times offered">
           <ul className="divide-y divide-line">
             {thread.proposals.map((p) => (
-              <li key={p.id} className="flex items-center gap-3 px-4 py-2 text-[13px]">
-                <span className="num w-16 text-[11px] text-faint">Round {p.round}</span>
+              <li key={p.id} className="flex items-center gap-3 px-4 py-2 text-[14px]">
+                <span className="num w-16 text-[12px] text-faint">Round {p.round}</span>
                 <span className={p.status === 'superseded' ? 'text-faint line-through' : 'text-ink'}>{ist(p.start)}</span>
                 <Pill tone={p.status === 'accepted' ? 'emerald' : p.status === 'offered' ? 'indigo' : 'zinc'}>{p.status}</Pill>
               </li>
@@ -229,7 +229,7 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
         <Section title="Tool calls and retries">
           <ul className="max-h-72 divide-y divide-line overflow-y-auto">
             {thread.tool_attempts.map((a) => (
-              <li key={a.id} className="flex items-start gap-2 px-4 py-2 text-[12px]">
+              <li key={a.id} className="flex items-start gap-2 px-4 py-2 text-[13px]">
                 <Wrench className="mt-0.5 size-3.5 shrink-0 text-faint" strokeWidth={1.5} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="num text-ink">{TOOL_LABEL[a.tool] ?? a.tool}</span>
@@ -244,12 +244,12 @@ function ThreadView({ thread, mail, recipient, onChange }: { thread: Thread; mai
         <Section title="Saved to the CRM" aside={<Database className="size-3.5" strokeWidth={1.5} aria-hidden="true" />}>
           <ul className="max-h-72 divide-y divide-line overflow-y-auto">
             {thread.crm_log.map((c) => (
-              <li key={c.id} className="flex items-center gap-2 px-4 py-2 text-[12px]">
+              <li key={c.id} className="flex items-center gap-2 px-4 py-2 text-[13px]">
                 <span className="min-w-0 flex-1 truncate text-ink">{c.event}</span>
                 <Pill tone={c.status === 'logged' ? 'emerald' : 'amber'}>{c.status}</Pill>
               </li>
             ))}
-            {thread.crm_log.length === 0 && <li className="px-4 py-3 text-[12px] text-faint">Nothing recorded yet.</li>}
+            {thread.crm_log.length === 0 && <li className="px-4 py-3 text-[13px] text-faint">Nothing recorded yet.</li>}
           </ul>
         </Section>
       </div>
@@ -270,7 +270,7 @@ function Rules({ data }: { data: ReturnType<typeof useThreads>['data'] }) {
             { icon: CalendarClock, label: `Never back to back (${rules?.gap_minutes ?? 30} min gap)` },
             { icon: MailCheck, label: `Hands it to you after ${rules?.max_rounds ?? 3} back-and-forths` },
           ].map(({ icon: Icon, label }) => (
-            <li key={label} className="flex items-center gap-2 text-[13px] text-muted">
+            <li key={label} className="flex items-center gap-2 text-[14px] text-muted">
               <Icon className="size-4 text-faint" strokeWidth={1.5} aria-hidden="true" />
               {label}
             </li>
@@ -283,13 +283,13 @@ function Rules({ data }: { data: ReturnType<typeof useThreads>['data'] }) {
           <div className="border-t border-line">
           <ul className="divide-y divide-line">
             {Object.entries(rules.retries).map(([tool, n]) => (
-              <li key={tool} className="flex items-center justify-between px-4 py-1.5 text-[12px]">
+              <li key={tool} className="flex items-center justify-between px-4 py-1.5 text-[13px]">
                 <span className="num text-muted">{TOOL_LABEL[tool] ?? tool}</span>
                 <span className="num text-ink">{n}</span>
               </li>
             ))}
           </ul>
-          <p className="border-t border-line px-4 py-2.5 text-[12px] text-faint">
+          <p className="border-t border-line px-4 py-2.5 text-[13px] text-faint">
             Time-outs and rate limits are retried; refused access is not. A failed calendar check stops the agent; a failed CRM write is retried later.
           </p>
           </div>
@@ -361,7 +361,7 @@ function FollowUp({ thread, recipient, mail, onSent, onCheck, checking }: { thre
         autoComplete="off"
       />
       {error && (
-        <p role="alert" className="text-[12px] text-rose-700">
+        <p role="alert" className="text-[13px] text-rose-700">
           {error}
         </p>
       )}
@@ -379,7 +379,7 @@ function FollowUp({ thread, recipient, mail, onSent, onCheck, checking }: { thre
             <RefreshCw className="size-3.5" strokeWidth={1.5} aria-hidden="true" /> Check {mail} Now
           </button>
         )}
-        <span className="text-[12px] text-faint">
+        <span className="text-[13px] text-faint">
           Nothing is sent until you click Send Reply. Their answers arrive by themselves{mail ? ` from ${mail} within about 10 seconds` : ''}, and the AI replies to them.
         </span>
       </div>
