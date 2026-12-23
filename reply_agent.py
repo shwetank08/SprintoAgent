@@ -58,7 +58,10 @@ _lock = threading.Lock()   # one agent run at a time: the server handles request
 # A "not now" is not a "no": declining for good closes the conversation forever, so a reply that puts it off
 # goes to a person even when the model reads it as a decline (Session 5 eval: "Maybe next quarter").
 NOT_NOW = re.compile(r"\b(maybe|perhaps|later|not now|not right now|not yet|next (quarter|month|year)|in a few (weeks|months)|"
-                     r"revisit|circle back|follow up|reach out again|down the line|after (the )?(holidays|new year))\b", re.I)
+                     r"revisit|circle back|follow up|reach out again|down the line|after (the )?(holidays|new year)|"
+                     # Hinglish: "not now", "later", "next quarter/month/year", "we'll see", "talk again", "wait a bit"
+                     r"abhi nahi|abhi nahin|baad mein|baad me|agle (quarter|mahine|saal|hafte)|dekhte hain|dekh sakte|"
+                     r"dekhenge|phir se baat|phir baat|ruk ja\w*|thoda ruk\w*)\b", re.I)
 
 
 # ---------------------------------------------------------------- Decision 2: state
@@ -185,6 +188,11 @@ Classify the reply into exactly one intent:
 - out_of_office: automatic away message
 - wrong_person: says someone else handles this
 - unclear: anything else, or you are unsure. A "not now", "maybe later" or "next quarter" is unclear, not not_interested: a person decides when to follow up
+
+Replies may be in English, Hindi or Hinglish (Hindi written in English letters, often mixed with English). Read them
+the same way: "haan" / "theek hai" / "chalega" mean yes or fine, "nahi chahiye" is a no, "abhi nahi", "baad mein" or
+"agle quarter dekhte hain" is a not-now (unclear), "ye mera kaam nahi" is wrong_person. For times: "kal" is tomorrow,
+"parson" the day after, "4 baje" is 4 o'clock (assume 16:00 during working hours), "subah" morning, "shaam" evening.
 
 If they name one specific day and time, give it as ISO 8601 with +05:30 in "requested_time", otherwise "".
 Use option 0 unless the intent is accepted.

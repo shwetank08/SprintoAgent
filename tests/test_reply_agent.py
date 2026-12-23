@@ -441,6 +441,23 @@ class AgentTests(unittest.TestCase):
         self.assertIn("later", state["escalation"])
         self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "escalated")
 
+    def test_a_hinglish_not_now_read_as_a_decline_goes_to_a_person(self):
+        agent = self.agent({"intent": "not_interested", "reason": "Declines for now."})
+        tid = self.start(agent)
+        state = agent.receive_reply(tid, "Abhi nahi, baad mein baat karte hain.")
+        self.assertEqual(state["reply_status"], "unclear")
+        self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "escalated")
+        for reply in ("Abhi budget tight hai, agle quarter dekhte hain.", "Is saal mushkil hai, next year dekh sakte hain",
+                      "Thoda ruk jao, phir se baat karenge"):
+            self.assertTrue(reply_agent.NOT_NOW.search(reply), reply)
+        self.assertFalse(reply_agent.NOT_NOW.search("Nahi chahiye, please email mat karo."))
+
+    def test_a_clear_hinglish_no_still_closes(self):
+        agent = self.agent({"intent": "not_interested"})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Nahi chahiye, please email mat karo.")
+        self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "closed")
+
     def test_a_clear_decline_still_closes(self):
         agent = self.agent({"intent": "not_interested"})
         tid = self.start(agent)
@@ -456,6 +473,17 @@ class AgentTests(unittest.TestCase):
         with patch.object(discovery, "gemini", gemini):
             reply_agent.gemini_classify("Maybe later", [], "Acme")
         self.assertIn("not now", seen["prompt"])
+
+    def test_the_classifier_is_told_replies_may_be_in_hinglish(self):
+        seen = {}
+
+        def gemini(prompt, schema):
+            seen["prompt"] = prompt
+            return {"intent": "unclear"}
+        with patch.object(discovery, "gemini", gemini):
+            reply_agent.gemini_classify("Haan, kal 4 baje theek hai", [], "Acme")
+        self.assertIn("Hinglish", seen["prompt"])
+        self.assertIn("kal", seen["prompt"])            # tomorrow, so requested times are worked out right
 
     def test_unclear_reply_and_model_failure_escalate(self):
         agent = self.agent({"intent": "unclear"})
