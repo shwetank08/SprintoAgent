@@ -310,7 +310,7 @@ class ReplyAgent:
         intro = ("No problem. Here are some other times" if state.get("reply_status") in ("counter_proposed", "accepted")
                  else "Thanks for getting back to me. Here are a few times")
         lines = "\n".join(f"  {i}. {label(s)}" for i, s in enumerate(slots, 1))
-        body = (f"Hi {first},\n\n{intro} for a 30-minute call:\n\n{lines}\n\n"
+        body = (f"Hi {first},\n\n{intro} for a 30-minute call with {state.get('company', '')}:\n\n{lines}\n\n"
                 f"Reply with the number that suits you, or suggest another time.\n\nBest,\nSprinto Growth")
         subject = f"Re: Compliance at {state.get('company', '')}"
         try:
@@ -364,7 +364,7 @@ class ReplyAgent:
         """Email the confirmation with a calendar invite. The meeting stays booked if this email fails."""
         tid = state["thread_id"]
         first = (state.get("contact_name") or "").split(" ")[0] or "there"
-        body = (f"Hi {first},\n\nConfirmed: {label(start.isoformat())} for 30 minutes. "
+        body = (f"Hi {first},\n\nConfirmed: {label(start.isoformat())} for 30 minutes with {state.get('company', '')}. "
                 f"The calendar invite is attached.\n\nJoin the video call: {link}\n\nLooking forward to it.")
         invite = adapters.calendar_invite(start, end, f"Sprinto × {state.get('company', '')}",
                                           getattr(self.mailbox, "address", "") or "agent@sprinto-agent", RECIPIENT, key, link)

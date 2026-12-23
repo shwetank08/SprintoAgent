@@ -174,6 +174,21 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(self.rows("SELECT status FROM threads WHERE id=?", tid)[0]["status"], "booked")
         self.assertTrue(self.crm.records[-1].startswith("booked"))
 
+    def test_every_email_names_the_company_in_its_body(self):
+        # Demo Day: all mail goes to one inbox, so the bot tells prospects apart by the name in the body.
+        agent = self.agent({"intent": "interested"}, {"intent": "accepted", "option": 1})
+        tid = self.start(agent)
+        agent.receive_reply(tid, "Sure")
+        agent.receive_reply(tid, "Option 1 works")
+        self.assertEqual(len(self.mail.sent), 3)                          # outreach, times, confirmation
+        for message in self.mail.sent:
+            self.assertIn("Acme", message["body"], message["subject"])
+
+    def test_the_first_email_names_the_company_even_when_the_evidence_does_not(self):
+        body, _ = store.draft_for({"name": "Kestrel Logistics", "contact": "Priya Nair",
+                                   "evidence": "Sells reconciliation software to US banks."})
+        self.assertIn("Kestrel Logistics", body)
+
     def test_a_booking_is_confirmed_by_email_with_a_calendar_invite(self):
         agent = self.agent({"intent": "interested"}, {"intent": "accepted", "option": 2})
         tid = self.start(agent)

@@ -266,7 +266,8 @@ def run_icp(case, live):
             patch.object(scraper, "research_company", return_value=research), \
             patch.object(discovery, "funding_news", return_value=[news] if (news and stage is None) else []), \
             patch.object(discovery, "indexed_signals", return_value=[]), \
-            patch.object(discovery, "find_contact", return_value={"contact": "Test Contact", "role": "CTO", "email": "cto@" + domain}), \
+            patch.object(discovery, "find_contact", return_value=data.get(
+                "contact", {"contact": "Test Contact", "role": "CTO", "email": "cto@" + domain})) as hunter, \
             patch.object(discovery, "gemini", discovery.gemini if live else offline_model):
         warnings = []
         lead = discovery.evaluate_company(data["name"], stage, news if stage else None, domain, warnings)
@@ -274,7 +275,9 @@ def run_icp(case, live):
         raise RuntimeError("; ".join(warnings) or "no lead returned")
     return {"shortlisted": lead["status"] != "dropped", "status": lead["status"], "reason": _reason(lead),
             "score": lead["score"], "stage": lead["stage"], "size": lead.get("size", 0), "evidence": lead["evidence"],
-            "points": lead["points"]}
+            "points": lead["points"], "hunter_called": hunter.called, "email": lead.get("email", ""),
+            "b2b_saas": bool(lead.get("b2b", True) and lead.get("saas", True)),
+            "urls": len({f.get("url") for f in (lead.get("facts") or {}).values() if isinstance(f, dict) and f.get("url")})}
 
 
 # ---------------------------------------------------------------- runner 2: what does the reply mean?

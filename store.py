@@ -216,8 +216,9 @@ def draft_for(company, reviews=()):
     guides = related_corrections(company, reviews)
     guidance = " ".join(r["reason"].lower() for r in guides)
     fact = (company.get("evidence") or "").rstrip(".")
-    opening = (f"Your team\u2019s recent signal stood out: {fact}." if "opening" in guidance or "hook" in guidance
-               else f"I noticed this about your team: {fact}.")
+    company_name = company.get("name") or "your team"   # Demo Day: one shared inbox, so the body names the company
+    opening = (f"{company_name}\u2019s recent signal stood out: {fact}." if "opening" in guidance or "hook" in guidance
+               else f"I noticed this about {company_name}: {fact}.")
     ask = ("Open to a 15-minute conversation?" if "short" in guidance or "cta" in guidance
            else "Would a short conversation about your current approach be useful?")
     name = (company.get("contact") or "").split(" ")[0] or "there"
